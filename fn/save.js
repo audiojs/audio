@@ -84,6 +84,18 @@ async function assertFrames(inst, opts, verb) {
     throw new Error(`${verb}: nothing to ${verb} — empty range (audio is ${(inst.duration || 0).toFixed(3)}s)`)
 }
 
+// #27 — some players (e.g. winamp) can't reproduce a 1-sample WAV. save() pads a
+// sub-minimum export with silence to this many samples so the file is playable.
+// encode() is left exact (its one-sample output is asserted elsewhere); only the
+// file written by save() is floored. One 1024-sample block (~23 ms @ 44.1 kHz).
+audio.MIN_SAVE_FRAMES = 1024
+
+/** Frames a save() must write: at least MIN_SAVE_FRAMES, so a 1-sample export is
+ *  padded with silence rather than written as an unplayable near-empty file (#27). */
+function saveFrames(frames) {
+  return Math.max(frames, audio.MIN_SAVE_FRAMES)
+}
+
 // Samples of DSP rendered synchronously between I/O awaits (~3s stereo ≈ 1 MB).
 // Enough sustained sync work that V8 tiers up the DSP hot loop; without it, a
 // per-block `await` keeps the FFT-heavy ops (pitch/stretch/denoise) in baseline JIT
@@ -228,5 +240,16 @@ audio.fn.save = async function(target, opts = {}) {
     await write(remux(video, await this.encode(fmt, opts)))
     return finish?.()
   }
-  await encodeStream(this, fmt, opts, (buf, head) => buf ? write(buf) : finish(head), true)
+  // #27 — floor a sub-minimum save to MIN_SAVE_FRAMES of real (silence-padded)
+  // audio: streamPlan zero-fills past the source end, so a longer duration renders
+  // silence and the written WAV is long enough for players that choke on 1 sample.
+  // encode() keeps the exact length; only the file save() writes is floored.
+  let saveOpts = opts
+  {
+    let minDur = audio.MIN_SAVE_FRAMES / this.sampleRate
+    // an explicit shorter range, or a whole-instance save shorter than the floor
+    let cur = opts.duration != null ? parseTime(opts.duration) : this.duration
+    if (cur < minDur) saveOpts = { ...opts, duration: minDur }
+  }
+  await encodeStream(this, fmt, saveOpts, (buf, head) => buf ? write(buf) : finish(head), true)
 }

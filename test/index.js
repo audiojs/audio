@@ -3448,6 +3448,18 @@ test('save/encode — empty range guarded (#27)', { skip: !isNode }, async t => 
   await a.save(path, { duration: 0.005 })
   t.ok(existsSync(path), 'tiny nonzero range saves')
   await import('fs').then(fs => fs.promises.unlink(path).catch(() => {}))
+
+  // #27 — a 1-sample export must be padded with silence on save() so the written
+  // file is playable; encode() keeps the exact length.
+  let { statSync } = await import('fs')
+  let one = audio.from([Float32Array.of(0.5)], { sampleRate: 8000 })
+  let enc = await one.encode('wav')
+  t.ok(enc.length < 100, `encode() keeps 1-sample length exact (${enc.length} bytes)`)
+  let p2 = join(tmpdir(), `test-onesample-${Date.now()}.wav`)
+  await one.save(p2)
+  let frames = (statSync(p2).size - 44) / 2  // 16-bit mono: data bytes = frames * 2
+  t.ok(frames >= audio.MIN_SAVE_FRAMES, `1-sample save padded to >= ${audio.MIN_SAVE_FRAMES} frames (got ${frames})`)
+  await import('fs').then(fs => fs.promises.unlink(p2).catch(() => {}))
 })
 
 test('save — with non-plannable edits (filter + trim)', { skip: !isNode }, async t => {
