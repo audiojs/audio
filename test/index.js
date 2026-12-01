@@ -3497,6 +3497,25 @@ test('open — a format its bytes do not say is the one named for it: a .gsm fil
     let wav = await src.encode('wav'), named = join(dir, 'wav.gsm'); await writeFile(named, wav)
     t.is((await audio(named)).sampleRate + ':' + (await (await audio(named)).read())[0][1], '8000:' + Math.round(0.5 * Math.sin(1 / 9) * 32768) / 32768, 'a WAV under a .gsm name reads as the WAV')
     t.is((await audio(wav, { format: 'gsm' })).length, n, 'WAV bytes with format gsm read as the WAV')
+    // the smallest sound, one frame: its 160 samples, the whole's first; under a frame there is nothing to decode
+    let one = (await (await audio(bytes.slice(0, 33), { format: 'gsm' })).read())[0]
+    t.ok(one.length === 160 && one.every((v, i) => v === want[i]), 'one frame of 33 bytes: 160 samples')
+    await fails(() => audio(bytes.slice(0, 10), { format: 'gsm' }), /decoded no audio data/, '10 bytes, under a frame')
+    // a stream named by format, split inside frames, a byte before a frame's end, at it, and a byte before the last's
+    let split = async function* (cuts) { let o = 0; for (let c of [...cuts, bytes.length]) { yield bytes.slice(o, c); o = c } }
+    await same(await audio(split([1, 32, 33, 34, 66, 1000, bytes.length - 33, bytes.length - 1]), { format: 'gsm' }), 'a stream in any split, named by format')
+    // the same file again, a WAV between: each opening decodes by itself
+    await same(await audio(path), 'the file opened again')
+    t.is((await audio(wav)).length, n, 'a WAV after it')
+    await same(await audio(bytes, { format: 'gsm' }), 'the GSM after the WAV')
+    // an address by its path's extension (what follows ? is no name); one that names no format is not known
+    let { createServer } = await import('http'), srv = createServer((req, res) => res.end(bytes)).listen(0, '127.0.0.1')
+    await new Promise(r => srv.once('listening', r))
+    try {
+      let at = `http://127.0.0.1:${srv.address().port}`
+      await same(await audio(at + '/call.gsm?v=1.wav'), 'an address by its path\'s extension')
+      await fails(() => audio(at + '/download'), /Unknown audio format/, 'an address that names no format')
+    } finally { srv.closeAllConnections?.(); srv.close() }
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
