@@ -3450,6 +3450,24 @@ test('save/encode — empty range guarded (#27)', { skip: !isNode }, async t => 
   await import('fs').then(fs => fs.promises.unlink(path).catch(() => {}))
 })
 
+// #27: save() writes the samples it is given, however few, and no others. A file lengthened to suit a player is not
+// the sound that was saved (a floor of 1024 frames gave a 10-sample impulse response back as 1024, and a 5 ms range
+// the 18 ms of sound after it); pad() lengthens a sound that is wanted longer. What a reader needs of a few samples
+// is the encoder's to write around them (@audio/encode-wav: WebKit, a chunk after under 9 bytes of integer PCM).
+test('save — a short sound whole and no longer: one sample, a 5 ms range (#27)', { skip: !isNode }, async t => {
+  let { tmpdir } = await import('os'), { join } = await import('path'), { rm } = await import('fs/promises')
+  let one = join(tmpdir(), `test-one-${Date.now()}.wav`), part = join(tmpdir(), `test-part-${Date.now()}.wav`)
+  try {
+    await audio.from([Float32Array.of(0.5)], { sampleRate: 8000 }).save(one)
+    let back = await audio(one)
+    t.is(back.length, 1, 'one sample saved, one read back')
+    t.is((await back.read())[0][0], 0.5, 'the sample: 16384 of 32768')
+    let tone = audio.from([Float32Array.from({ length: 88200 }, (_, i) => 0.5 * Math.sin(i / 5))], { sampleRate: 44100 })
+    await tone.save(part, { at: 1, duration: 0.005 })
+    t.is((await audio(part)).length, Math.round(0.005 * 44100), 'a 5 ms range at 44.1 kHz: its 221 frames')
+  } finally { await rm(one, { force: true }); await rm(part, { force: true }) }
+})
+
 test('save — with non-plannable edits (filter + trim)', { skip: !isNode }, async t => {
   let ch = new Float32Array(44100)
   for (let i = 0; i < ch.length; i++) ch[i] = Math.sin(2 * Math.PI * 440 * i / 44100)
