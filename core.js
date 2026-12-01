@@ -133,7 +133,7 @@ export default function audio(source, opts = {}) {
       let store = storeOf(a, opts)
       if (store && opts.storage === 'persistent') { await store; if (a._.disposed) return true }
       else store?.then(() => scheduleEvict(a), () => {})
-      let result = await decodeSource(source, { pages, notify, ondata: emitData, disposed: () => a._.disposed, signal: abort.signal })
+      let result = await decodeSource(source, { pages, notify, ondata: emitData, disposed: () => a._.disposed, signal: abort.signal, format: opts?.format })
       if (a._.disposed) return true
       a.sampleRate = result.sampleRate
       a._.ch = result.channels
@@ -1374,15 +1374,21 @@ async function resolveSource(source, signal) {
 const SNIFF = 64
 const detectType = bytes => getType(bytes) || sniffCodecLocal(bytes)
 const sniffCodecLocal = bytes => { for (let k in audio.codecs || {}) if (audio.codecs[k].test?.(bytes)) return k }
+/** A format its bytes do not say (GSM 06.10: bare 33-byte frames, no signature) is the one named for it, as save()
+ *  names what it writes: `format`, else the extension of its file or address. A name counts where a decoder answers
+ *  to it, and only where the bytes are silent: what they say stands over any name. */
+const byName = f => (f = String(f ?? '').toLowerCase(), Object.hasOwn(decode, f) && typeof decode[f] === 'function' || audio.codecs?.[f]?.decode ? f : undefined)
+const ext = name => /\.(\w+)$/.exec(name ?? '')?.[1]
 
-async function detectSource(source, signal) {
+async function detectSource(source, signal, hint) {
+  const type = (bytes, file) => detectType(bytes) || byName(hint) || byName(ext(file))
   if (source instanceof ArrayBuffer || source instanceof Uint8Array) {
     let bytes = source instanceof ArrayBuffer
       ? new Uint8Array(source)
       : source.byteOffset || source.byteLength !== source.buffer.byteLength
         ? new Uint8Array(source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength))
         : new Uint8Array(source.buffer)
-    return { format: detectType(bytes), bytes }
+    return { format: type(bytes), bytes }
   }
   if (typeof source === 'string' && !/^(https?|data|blob):/.test(source) && typeof window === 'undefined') {
     let path = await toPath(source)
@@ -1391,7 +1397,7 @@ async function detectSource(source, signal) {
     let hdr = new Uint8Array(SNIFF)
     let { bytesRead } = await fh.read(hdr, 0, SNIFF, 0)
     await fh.close()
-    let format = detectType(hdr.subarray(0, bytesRead))
+    let format = type(hdr.subarray(0, bytesRead), path)
     let fileSize = (await stat(path)).size
     let { createReadStream } = await import('fs')
     // Start the stream with its consumer attached, even if decoder startup was cancelled.
@@ -1402,10 +1408,11 @@ async function detectSource(source, signal) {
   // Blob/File — sniff format from a header slice, stream the body (file input path)
   if (typeof Blob !== 'undefined' && source instanceof Blob) {
     let hdr = new Uint8Array(await source.slice(0, SNIFF).arrayBuffer())
-    return { format: detectType(hdr), reader: iterateStream(source.stream(), signal), fileSize: source.size }
+    return { format: type(hdr, source.name), reader: iterateStream(source.stream(), signal), fileSize: source.size }
   }
   // Byte streams: an http(s) response, a web ReadableStream, a Node stream or any async
   // iterable of bytes decode as they arrive, so a live or endless source never waits for its end
+  const stream = async (chunks, file) => { let s = await streamed(chunks, signal); s.format ||= byName(hint) || byName(ext(file)); return s }
   if (source instanceof URL) source = source.href
   if (typeof source === 'string' && /^https?:/.test(source)) {
     let res = await fetch(source, { signal })
@@ -1413,12 +1420,12 @@ async function detectSource(source, signal) {
     source = res
   }
   if (typeof Response !== 'undefined' && source instanceof Response && source.body)
-    return { ...await streamed(iterateStream(source.body, signal)), fileSize: +source.headers.get('content-length') || undefined }
-  if (typeof source?.getReader === 'function') return streamed(iterateStream(source, signal))
-  if (source?.[Symbol.asyncIterator] && !source.pages) return streamed(source, signal)
+    return { ...await stream(iterateStream(source.body, signal), source.url && new URL(source.url).pathname), fileSize: +source.headers.get('content-length') || undefined }
+  if (typeof source?.getReader === 'function') return stream(iterateStream(source, signal))
+  if (source?.[Symbol.asyncIterator] && !source.pages) return stream(source)
   let buf = await resolveSource(source, signal)
   let bytes = new Uint8Array(buf)
-  return { format: detectType(bytes), bytes }
+  return { format: type(bytes), bytes }
 }
 
 /** A byte stream as { format, reader }: the format sniffed from its first bytes, which the
@@ -1722,7 +1729,7 @@ async function mpegParts(path, size, { acc, feed, dec, addHeader, disposed }) {
 const same = (a, b) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
 
 async function decodeSource(source, opts = {}) {
-  let { format, bytes, reader, fileSize, path } = await detectSource(source, opts.signal)
+  let { format, bytes, reader, fileSize, path } = await detectSource(source, opts.signal, opts.format)
 
   // Non-streaming fallback — registered codec atoms decode whole-buffer here too
   if (!format || !decode[format]) {

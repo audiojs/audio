@@ -579,6 +579,9 @@ export interface EncodeOpts extends CutOpts {
 export interface AudioOpts {
   sampleRate?: number
   channels?: number
+  /** The format of encoded bytes that do not say it themselves (GSM 06.10's bare frames: 'gsm'), as save()'s `format`;
+   *  without it a file or an address is named by its extension. Bytes that say their format stand over it. */
+  format?: string
   /** Where pages go past `budget`: 'persistent' to OPFS (failing without it), 'auto' to OPFS where there is one */
   storage?: 'memory' | 'persistent' | 'auto'
   /** Bytes of pages kept in memory before cold ones go to storage */

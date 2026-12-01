@@ -3468,6 +3468,38 @@ test('save — a short sound whole and no longer: one sample, a 5 ms range (#27)
   } finally { await rm(one, { force: true }); await rm(part, { force: true }) }
 })
 
+// GSM 06.10 is bare 33-byte frames (SoX's .gsm, RTP payload type 3 of RFC 3551 §4.5.8): 160 samples at 8 kHz from each,
+// and nothing in the bytes says so. @audio/decode-gsm's manifest leaves the pick to its host: "by name (`format: 'gsm'`,
+// a .gsm file)". save() names what it writes by `format`, else by the extension; opening reads the same two, where the
+// bytes are silent. The samples expected are that package's own decode of the saved bytes.
+test('open — a format its bytes do not say is the one named for it: a .gsm file, `format` for bytes; bytes that say stand over a name', { skip: !isNode }, async t => {
+  let { tmpdir } = await import('os'), { join } = await import('path'), { rm, readFile, writeFile, mkdtemp } = await import('fs/promises')
+  let { default: gsm } = await import('@audio/decode-gsm')
+  let dir = await mkdtemp(join(tmpdir(), 'audio-named-')), fails = async (make, re, msg) => { try { await make(); t.ok(false, msg + ': opened') } catch (e) { t.ok(re.test(e.message), `${msg}: ${e.message}`) } }
+  try {
+    let n = 8000, src = audio.from([Float32Array.from({ length: n }, (_, i) => 0.5 * Math.sin(i / 9))], { sampleRate: 8000 })
+    let path = join(dir, 'call.GSM'); await src.save(path)
+    let bytes = new Uint8Array(await readFile(path)), want = (await gsm(bytes)).channelData[0]
+    t.is(bytes.length, n / 160 * 33, '8000 samples saved: 50 frames of 33 bytes')
+    let same = async (a, msg) => { let got = (await a.read())[0]; t.ok(a.sampleRate === 8000 && a.channels === 1 && got.length === n && got.every((v, i) => v === want[i]), msg) }
+    await same(await audio(path), 'a .GSM file by its extension: the decoder\'s own samples')
+    await same(await audio(bytes, { format: 'gsm' }), 'bytes named by format')
+    await same(await audio(bytes.buffer, { format: 'GSM' }), 'an ArrayBuffer named by format, any case')
+    if (typeof File !== 'undefined') await same(await audio(new File([bytes], 'call.gsm')), 'a File by its name')
+    // no name, a name no decoder answers to, a key of the decoder that is no format: as before
+    await fails(() => audio(bytes), /Unknown audio format/, 'bytes with no name')
+    await fails(() => audio(bytes, { format: 'nope' }), /Unknown audio format/, 'a name no decoder answers to')
+    await fails(() => audio(bytes, { format: 'name' }), /Unknown audio format/, 'a key of the decoder that is no format')
+    // the name is taken, the bytes are not that format: the decoder says so
+    let text = join(dir, 'text.gsm'); await writeFile(text, 'This is not audio. '.repeat(40))
+    await fails(() => audio(text), /not a GSM 06\.10 frame/, 'text under a .gsm name')
+    // bytes that say what they are stand over a name
+    let wav = await src.encode('wav'), named = join(dir, 'wav.gsm'); await writeFile(named, wav)
+    t.is((await audio(named)).sampleRate + ':' + (await (await audio(named)).read())[0][1], '8000:' + Math.round(0.5 * Math.sin(1 / 9) * 32768) / 32768, 'a WAV under a .gsm name reads as the WAV')
+    t.is((await audio(wav, { format: 'gsm' })).length, n, 'WAV bytes with format gsm read as the WAV')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
 test('save — with non-plannable edits (filter + trim)', { skip: !isNode }, async t => {
   let ch = new Float32Array(44100)
   for (let i = 0; i < ch.length; i++) ch[i] = Math.sin(2 * Math.PI * 440 * i / 44100)

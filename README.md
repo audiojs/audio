@@ -274,7 +274,7 @@ A value no render can hold is refused, naming the op, the option and the value: 
 
 | Method                         | Description                                                                                                                         |
 |:--|:--|
-| `audio(source, opts?)` | decode from file, URL, bytes, or a byte stream. Returns instantly — decodes in background; streams decode as they arrive. |
+| `audio(source, opts?)` | decode from file, URL, bytes, or a byte stream. Returns instantly — decodes in background; streams decode as they arrive. A format the bytes do not say (GSM 06.10's bare frames) is the one named: `{ format: 'gsm' }`, else the extension of the file or address. |
 | `audio.from(source, opts?)` | wrap existing PCM, AudioBuffer, silence, or function. Sync, no I/O. |
 
 ```js
@@ -285,7 +285,7 @@ let d = audio()                           // empty, ready for .push() or .record
 let e = audio([intro, body, outro])       // concat (virtual, no copy)
 let f = audio([a, b, c], { crossfade: 2 })  // concat with 2s crossfade
 let g = audio(process.stdin)              // byte stream: pipe, socket, fetch body – decodes as it arrives
-// opts: { sampleRate, channels, crossfade, curve, storage: 'memory' | 'persistent' | 'auto' }
+// opts: { sampleRate, channels, format, crossfade, curve, storage: 'memory' | 'persistent' | 'auto' }
 
 await a    // await for decode — if you need .duration, full stats etc
 
