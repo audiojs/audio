@@ -46,13 +46,18 @@ audio.op('fade', {
   holdback: (o, sr) => o.in < 0 && o.at == null ? -o.in * sr : 0,  // a fade-out ends where the audio does
   process: fade,
   expand: (ctx) => {
+    let levels = {
+      ...(ctx.start != null && { start: ctx.start }),
+      ...(ctx.end != null && { end: ctx.end }),
+      ...(ctx.mid != null && { mid: ctx.mid }),
+    }
     // fade(in, curve): a curve name in the `out` slot
-    if (typeof ctx.out === 'string') return [['fade', { in: ctx.in, curve: ctx.out, ...(ctx.mid != null && { mid: ctx.mid }) }]]
+    if (typeof ctx.out === 'string') return [['fade', { in: ctx.in, curve: ctx.out, ...levels }]]
     if (typeof ctx.out !== 'number') return null
     let base = { ...(ctx.curve && { curve: ctx.curve }), ...(ctx.mid != null && { mid: ctx.mid }) }
     let edits = []
     if (typeof ctx.in === 'number') edits.push(['fade', { in: ctx.in, ...base }])
-    edits.push(['fade', { in: -Math.abs(ctx.out), ...base }])
+    edits.push(['fade', { in: -Math.abs(ctx.out), ...base, ...(typeof ctx.in !== 'number' && levels) }])
     return edits
   }
 })

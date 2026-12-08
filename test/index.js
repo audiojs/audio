@@ -874,6 +874,21 @@ test('fade — adjustable: partial-selection level duck', async t => {
   t.ok(Math.abs(pcm[0][Math.round(sr * 0.69)] - 0.335) < 0.02, `end of ramp ≈0.33 (${pcm[0][Math.round(sr * 0.69)].toFixed(3)})`)
 })
 
+test('fade — adjustable: start/end preserved through curve shorthand and out-only expand', async t => {
+  let sr = 100, one = () => audio.from([new Float32Array(sr).fill(1)], { sampleRate: sr })
+  let [shorthand] = await one().fade(1, 'cos', { start: 0.2, end: 0.8 }).read()
+  let [explicit] = await one().fade({ in: 1, curve: 'cos', start: 0.2, end: 0.8 }).read()
+  t.almost(shorthand[0], explicit[0], 1e-6, 'fade(in, curve, {start, end}) start')
+  t.almost(shorthand[50], explicit[50], 1e-6, 'fade(in, curve, {start, end}) mid')
+  t.almost(shorthand[99], explicit[99], 1e-6, 'fade(in, curve, {start, end}) end')
+
+  let [outNamed] = await one().fade({ out: 1, start: 0.8, end: 0.2 }).read()
+  let [outNeg] = await one().fade(-1, { start: 0.8, end: 0.2 }).read()
+  t.almost(outNamed[0], outNeg[0], 1e-6, 'fade({out, start, end}) start')
+  t.almost(outNamed[50], outNeg[50], 1e-6, 'fade({out, start, end}) mid')
+  t.almost(outNamed[99], outNeg[99], 1e-6, 'fade({out, start, end}) end')
+})
+
 test('reverse', async t => {
   let ch = new Float32Array([1, 2, 3, 4, 5])
   let a = audio.from([ch])
