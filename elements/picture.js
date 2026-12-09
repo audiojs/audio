@@ -1,10 +1,10 @@
 // What a sound's pictures share (wave.js, spectrogram.js): a canvas as large as the element, a lane for each channel
 // of the sound's output, the place it plays drawn over it, and a press or a drag on it to go elsewhere. Drawn by the
 // renderers the editor's own view draws with (gl-waveform, gl-spectrogram: assets/), loaded with the first sound; the
-// whole sound across the element's width, no zoom: the editor's view (repl/view.js) is the picture that zooms, selects
+// whole sound across the element's width, no zoom: the editor's view (app/view.js) is the picture that zooms, selects
 // and is edited on, and is not this one yet.
 //
-// A picture is a part (part.js): of the <audio-sound> it is in, or the one its `for` names. In sight, it has its sound
+// A picture is a part (part.js): of the <audio-clip> it is in, or the one its `for` names. In sight, it has its sound
 // run, there being no picture of a sound not made; `lazy`, it waits for the sound to be played or saved. It is a
 // slider to the keys and a screen reader: the arrows move a second (with shift, five), Home and End to its ends.
 // Its ink is the element's `color`; data-drawn once it shows a sound, data-working while its sound is made.

@@ -1,7 +1,7 @@
 // Sounds kept by a key: the store (store.js, in memory here; the browser's files in test/memory.test.js) and the
 // checkpoints of what edits make (checkpoint.js), counted by the samples each step processes
 import test from 'tst'
-import audio, { keysOf, recall, keep } from '../audio.js'
+import audio, { keysOf, recall, keep, prefix } from '../audio.js'
 import { memo } from '../core.js'
 
 const sr = 44100
@@ -151,6 +151,22 @@ test('checkpoint — a step toggled off or on renders only the steps after it', 
 })
 
 // What is kept is found again by what makes it, not by the instance that kept it
+// A group is one step to undo (plan.js undo) and several edits to keep, a key each (keysOf): a start cut at any of
+// them is its first edits, inside the group, at its markers, across it; kept there, the sound those edits make
+test('checkpoint — a start cut among a group\'s edits is its first edits, and kept as the sound they make', async t => {
+  let x = [noise(sr)], src = audio.from(x, { sampleRate: sr }), kept = audio.store()
+  let a = src.clone().gain(-1).group('g', a => a.gain(-3).reverse()).gain(-6).group(a => a.gain(-2).group('in', a => a.reverse()))
+  t.is(a.edits.map(e => e[0]), ['gain', 'group', 'gain', 'reverse', 'end', 'gain', 'group', 'gain', 'group', 'reverse', 'end', 'end'])
+  for (let k = 0; k <= a.edits.length; k++) {
+    let p = prefix(a, k)
+    t.is(p.edits.map(e => [e[0], e[1].value ?? e[1].name]), a.edits.slice(0, k).map(e => [e[0], e[1].value ?? e[1].name]), `its first ${k} edits`)
+    // each a step from the one before it; what its first k edits make, run on the sound alone
+    if (!k) continue
+    let sound = await keep(a, kept, { step: k }), want = await src.clone().run(...a.edits.slice(0, k).map(([type, o]) => [type, { ...o }])).read()
+    t.ok(same(await sound.read(), want), `kept at ${k}: the sound its first ${k} edits make`)
+  }
+})
+
 test('checkpoint — an unchanged prefix comes from the store: another instance with the same source and edits renders nothing kept', async t => {
   let x = [noise(sr), noise(sr)], src = audio.from(x, { sampleRate: sr }), kept = audio.store()
   let first = src.clone().tally('a').gain(-6).tally('b')

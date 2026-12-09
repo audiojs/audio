@@ -56,7 +56,7 @@
   --shadow-pill: inset 0 0 0 1px var(--color-screen-edge), 0 3px 4px oklch(0% 0 0 / .3), 0 8px 16px oklch(0% 0 0 / .25);
   /* A tooltip (popoff: assets/popoff.js), raised as a menu is: its ground, its name bright, what it does softer, its
      keys in the mono and quieter, its corners, its shadow, its fade in. The editor's, so a page that loads these and
-     popoff has the editor's tooltips; the editor's skin sets --color-tip as its theme does (repl/skin.css, theme.js) */
+     popoff has the editor's tooltips; the editor's skin sets --color-tip as its theme does (app/skin.css, theme.js) */
   --color-tip: rgb(36 36 36);
   --popoff-bg: var(--color-tip);
   --popoff-ink: var(--color-screen-bright);

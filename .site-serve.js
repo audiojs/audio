@@ -35,5 +35,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv
   const root = fileURLToPath(new URL('.', import.meta.url)), port = +(process.argv.slice(2).find(a => /^\d+$/.test(a)) || process.env.PORT || 8080)
   createServer((req, res) => { const { pathname, search } = new URL(req.url, 'http://localhost'); serve(root, pathname, search, res) })
     .on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is taken: node .site-serve.js <port>` : e.message); process.exit(1) })
-    .listen(port, () => console.log(`http://localhost:${port}/repl/  repl`))
+    .listen(port, () => console.log(`http://localhost:${port}/app/  repl`))
 }

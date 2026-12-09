@@ -1,6 +1,6 @@
-// The repl in the Mac app (repl/?desktop, which loads this; editor.css lays it out): its menus to the Mac's
+// The repl in the Mac app (app/?desktop, which loads this; editor.css lays it out): its menus to the Mac's
 // menu bar, its panels' buttons to the window's toolbar, an item picked there run here.
-import { glyph } from '../repl/icons.js'
+import { glyph } from '../app/icons.js'
 
 const app = window.webkit?.messageHandlers?.app
 const post = message => app?.postMessage(message)
@@ -12,7 +12,7 @@ const panels = () => [...document.querySelectorAll('.side-head .panels button[ro
 function panel(label) { panels().find(b => b.getAttribute('aria-label') === label)?.click(); push() }
 
 // ---- the menus: the page's own, as its menu bar has them now (an icon where it has one), to the Mac's; an item
-// picked there runs here, by its command's id (repl/editor/commands.js), or one made for the menu by its place
+// picked there runs here, by its command's id (app/editor/commands.js), or one made for the menu by its place
 // under it ----
 let runs = new Map(), queued = 0
 function serialize(menus) {

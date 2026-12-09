@@ -108,7 +108,7 @@ npx audio --bridge
 #   In the repl opened with ?ui={"agent":true}, paste the key in the line under the code, then Connect. It stays the same next time.
 ```
 
-Open the [repl with its agent line](https://audio.js.org/audio/repl/?ui=%7B%22agent%22:true%7D), every edit of it a line of `audio` code, and connect it to the bridge with the key (once: the bridge keeps it), and the line under its code runs an agent of yours, which measures, looks at, edits and plays the sound open there, and finds which edit did what: it measures the sound before and after each, and what each took out; its conversations are kept, each with the agent, and its model, picked under the line. The bridge finds Claude Code, Codex, Pi, Gemini CLI, Qwen Code, Kimi Code, OpenCode, Kilo Code, Cline, Goose, Factory Droid, Cursor, Augment, Kiro and Mistral Vibe on PATH; any other that speaks [ACP](https://agentclientprotocol.com/get-started/registry) runs by its command line, `--agent "my-agent --acp"`.
+Open the [repl with its agent line](https://audio.js.org/audio/app/?ui=%7B%22agent%22:true%7D), every edit of it a line of `audio` code, and connect it to the bridge with the key (once: the bridge keeps it), and the line under its code runs an agent of yours, which measures, looks at, edits and plays the sound open there, and finds which edit did what: it measures the sound before and after each, and what each took out; its conversations are kept, each with the agent, and its model, picked under the line. The bridge finds Claude Code, Codex, Pi, Gemini CLI, Qwen Code, Kimi Code, OpenCode, Kilo Code, Cline, Goose, Factory Droid, Cursor, Augment, Kiro and Mistral Vibe on PATH; any other that speaks [ACP](https://agentclientprotocol.com/get-started/registry) runs by its command line, `--agent "my-agent --acp"`.
 
 Any MCP agent gets the repl's tools (`state`, `measure`, `look`, `edit`, `select`, `play`, `check`, …), the running bridge found by itself: `npx add-mcp "npx -y audio --mcp --repl"`.
 
@@ -132,16 +132,16 @@ ANTHROPIC_BASE_URL=http://localhost:11434 ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_
 The repl in any page, its script the element's own text: it runs where the reader scrolls to it, plays, takes edits, and opens whole in the repl. Nothing of the reader's is kept.
 
 ```html
-<script type="module" src="https://audio.js.org/embed.js"></script>
+<script type="module" src="https://audio.js.org/audio/app/embed.js"></script>
 
-<audio-repl panel="code" display="wave" height="320">
+<audio-app panel="code" display="wave" height="320">
 <pre><code>audio('chime.wav')
   .trim()
   .normalize(-1)</code></pre>
-</audio-repl>
+</audio-app>
 ```
 
-What it shows, the frame takes as one JSON: the element's `ui` attribute, with these attributes over it, each a key of it. `panel`: `code` (default), `edits` (its steps, each with its settings) or `none`; `display`: `wave` or `spec`; `controls`: the parts shown, each in its own place: over the picture `sound` (its name, a menu of its ways in: a file, a take, a sample), `link` and `name` (the way to the repl), `ruler` (the time row; left out, none: the big time says it), `look` (a band's dropdown of how it draws); in the bar `play` `record` `loop` `clock` `history` `message` `heard`, a level (`level`, or what it reads: `peak` `rms` `loudness`), `rate` `channels` `depth` `before`, `view` (a switch: the waveform, the spectrogram), `open` and `save` (a file of the reader's in; the result out, in the format picked from its menu) — without it, all but `sound`, `view`, `open` and `save`; `ops`: edits a press away, one button after the history, a menu of them with their values, as `trim normalize(-1) stretch(1.25) reverse` (a call's own arguments, or the defaults the menus write); `background`: the ground it sits on and fades into, a CSS colour, or `page`, the page's own under the element (the element reads it; a frame can't); `height` in px. A sound named by its path from the site's root (`audio('/sounds/take.mp3')`) is that site's file. The `<pre>` shows until the frame comes, and where scripts don't run. Every key, `zoom` and `overshoot` too: [repl/README.md](repl/README.md).
+What it shows, the frame takes as one JSON: the element's `ui` attribute, with these attributes over it, each a key of it. `panel`: `code` (default), `edits` (its steps, each with its settings) or `none`; `display`: `wave` or `spec`; `controls`: the parts shown, each in its own place: over the picture `sound` (its name, a menu of its ways in: a file, a take, a sample), `link` and `name` (the way to the repl), `ruler` (the time row; left out, none: the big time says it), `look` (a band's dropdown of how it draws); in the bar `play` `record` `loop` `clock` `history` `message` `heard`, a level (`level`, or what it reads: `peak` `rms` `loudness`), `rate` `channels` `depth` `before`, `view` (a switch: the waveform, the spectrogram), `open` and `save` (a file of the reader's in; the result out, in the format picked from its menu) — without it, all but `sound`, `view`, `open` and `save`; `ops`: edits a press away, one button after the history, a menu of them with their values, as `trim normalize(-1) stretch(1.25) reverse` (a call's own arguments, or the defaults the menus write); `background`: the ground it sits on and fades into, a CSS colour, or `page`, the page's own under the element (the element reads it; a frame can't); `height` in px. A sound named by its path from the site's root (`audio('/sounds/take.mp3')`) is that site's file. The `<pre>` shows until the frame comes, and where scripts don't run. Every key, `zoom` and `overshoot` too: [app/README.md](app/README.md).
 
 ## Recipes
 
@@ -442,9 +442,9 @@ a.filter(customFn, { cutoff: 2000 })      // custom filter function
 | `.crossover(...freqs)` | N split frequencies → N+1 bands × channels, band-major. Linkwitz-Riley 4th order; bands sum back flat.<br><sub>≡ FFmpeg `acrossover`</sub> |
 | `.match(ref, amount?)` | match EQ: up to 8 parametric bands fit to the reference/source spectrum ratio. Tone only; loudness stays with `normalize`. Streams `{lookahead}` s behind (10), refitting as it hears more. `{ midside: true }` matches a stereo pair's mid and side apart, and the side level to the reference's width.<br><sub>≡ iZotope Ozone Match EQ</sub> |
 | `.align(ref, {within?, span?, drift?})` | moved in time onto a reference it plays with: a part remade elsewhere or recorded apart put back where the original stood, its head cut where it is late, silence before it where early. The lag to the sample where the two share a waveform (GCC-PHAT), else by their onsets (spectral flux); within ±`within` s (10), read from the first `span` s (60); `Infinity` for either: no bound. Where both last 20 s and the lag grows along it (`drift: false` skips this), a rate first: a copy on a clock running apart read back at the reference's, to the sample, its pitch with it; a part played at another tempo (±10 %) stretched onto it, its pitch kept, its ends within 2 ms on most of `bench/align.mjs`. |
-| `.master(ref, opts?)` | master to a reference track: `match` in mid and side, then `normalize` to the reference's integrated loudness under -1 dBTP (`{ ceiling }`).<br><sub>≡ Matchering</sub> |
-| `.auto(type?, {intensity?, targetLufs?, ceiling?})` | the take repaired and finished by what it carries (`@audio/chain`): measured, then each repair on its own evidence (declip, declick, deplosive, dehum, denoise, dereverb, deesser), and only where measured need calls for them an EQ (a voice past the spread clean voices keep about the speech target), glue (a loudness range over 12 LU), and loudness at the `type`'s target (`'speech'`, default, −16 LUFS; `'music'` −14; `'voice-music'`), its true peak under `ceiling` dB (−1) by up to 6 dB × `intensity` of true-peak limiting where the peaks need it: a take that needs nothing comes back as it was but for its level. A bed under speech goes to DeepFilterNet3 where `@audio/neural-denoise` is installed (`deepfilter()`'s model and mix: what the model took under the voice back 18 dB down at most, the noise in its pauses down to 60 dB × `intensity` under it; the recipe naming it), else to OM-LSA, and to OM-LSA too where the model does not load (not cached, no network: the recipe's `notes` say so); asking for the plan alone (`a.stat('chain')`) loads and runs no model. Under `'speech'` the voice is what is kept. `intensity` 0–2 (1) scales how hard; 0 stops the gain at the ceiling. On takes with several defects made on clean recordings (`bench/rx/assistant.mjs`, measured with `@audio/chain` 0.6, which took the bed 60 dB down under the voice too), its repairs against iZotope RX 12 Repair Assistant tuned: speech PESQ 2.99 against 2.56, SI-SDR 18.4 dB against 13.0, DNSMOS OVRL 3.12 against 3.12, music ODG −1.69 against −2.23; clean speech 4.46 against 3.81; steady beds level (PESQ 2.97 against 2.94), RX ahead on DEMAND's (2.53 against 2.90: four of nine read as no bed). Without the neural package speech 2.79, beds 2.39 and 2.07. `auto()` whole: 89 % of speech and 98 % of music within 1 LU of the target, true peak at most −1.00 dBTP; the limiting costs a clean mix ODG 0.30 against the repairs (−0.22, input 0.21), a clean voice nothing (PESQ 4.45).<br><sub>≡ iZotope RX Repair Assistant, Dolby.io Media Enhance</sub> |
-| `.deslop({intensity?, target?})` | a generated track (Suno, Udio and their kind) remastered by what it carries, each stage one of the edits here, planned from a measurement of the sound reaching it: `declip` where samples pile at full scale in runs; the noise part of the top lowered (`deconstruct`'s `band`, over 4 kHz, up to 6 dB × `intensity`) where 5 to 10 kHz reads as noise in nearly every frame (its spectral flatness at its 10th percentile over 0.25, where 23 finished productions keep 0.22 or under at their 90th: 7 of 16 generated tracks measured, 2 of the 23); an `eq` cut of a band's excess over what those productions keep (4 dB at most); then `normalize` to `target` (`'spotify'`: −14 LUFS under −1 dBTP). `await a.stat('slop')` is the plan, nothing changed: `{ evidence, stages: [{ op, args, call, why }], code }`, `code` the chain as calls to paste in its place. It leaves the faint lines a generator's decoder writes at multiples of its frame rate (Afchar et al., ISMIR 2025): each stands 20 dB or more under the music in its own critical band, nothing heard, and a service reads the file by them. A first hand: the depths are not yet judged by ear, and a top lowered is not a top repaired ([fn/deslop.js](fn/deslop.js), the measurements in audiojs.github.io `.work/deslop/`).<br><sub>≡ Tembrica AI Music Cleaner, Brizm Fix AI Audio (on device), Sunofix</sub> |
+| `.master(ref, opts?)` | a [recipe](#groups-and-recipes): master to a reference track, landing as a group of two edits, `match` in mid and side, then `normalize` to the reference's integrated loudness under -1 dBTP (`{ ceiling }`).<br><sub>≡ Matchering</sub> |
+| `.enhance(type?, {intensity?, targetLufs?, ceiling?})` | a [recipe](#groups-and-recipes): the take repaired and finished by what it carries (`@audio/chain`), landing as a group of the edits it plans: measured, then each repair on its own evidence (declip, declick, deplosive, dehum, denoise, dereverb, deesser), and only where measured need calls for them an EQ (a voice past the spread clean voices keep about the speech target), glue (a loudness range over 12 LU), and loudness at the `type`'s target (`'speech'`, default, −16 LUFS; `'music'` −14; `'voice-music'`), its true peak under `ceiling` dB (−1) by up to 6 dB × `intensity` of true-peak limiting where the peaks need it: a take that needs nothing comes back as it was but for its level. A bed under speech goes to DeepFilterNet3 where `@audio/neural-denoise` is installed (`deepfilter()`'s model and mix: what the model took under the voice back 18 dB down at most, the noise in its pauses down to 60 dB × `intensity` under it; the recipe naming it), else to OM-LSA, and to OM-LSA too where the model does not load (not cached, no network: the recipe's `notes` say so); `a.plan('enhance')` is what it lands as, made by running it; chain's recipe alone, `a.stat('chain')`, loads and runs no model. Each stage lands as this library's op that runs it as chain does (`declip`, `declick`, `deplosive`, `highpass`, `dehum`, `omlsa` or `deepfilter`, `dereverb`'s WPE, `deesser`, `multiband`, `limiter`; `omlsa`, `deplosive` and `multiband` stream by blocks where chain runs them whole, within a float's rounding of it; in one chain of edits a filter's ring past the end reaches `omlsa`'s last frame, where chain, stage by stage, has silence), chain's gain as `gain(dB)` measured where it runs, and as `stage(name, settings)` where there is none: its FIR tone EQ to a curve and its two-band glue for speech. Under `'speech'` the voice is what is kept. `intensity` 0–2 (1) scales how hard; 0 stops the gain at the ceiling. On takes with several defects made on clean recordings (`bench/rx/assistant.mjs`, measured with `@audio/chain` 0.6, which took the bed 60 dB down under the voice too), its repairs against iZotope RX 12 Repair Assistant tuned: speech PESQ 2.99 against 2.56, SI-SDR 18.4 dB against 13.0, DNSMOS OVRL 3.12 against 3.12, music ODG −1.69 against −2.23; clean speech 4.46 against 3.81; steady beds level (PESQ 2.97 against 2.94), RX ahead on DEMAND's (2.53 against 2.90: four of nine read as no bed). Without the neural package speech 2.79, beds 2.39 and 2.07. `enhance()` whole: 89 % of speech and 98 % of music within 1 LU of the target, true peak at most −1.00 dBTP; the limiting costs a clean mix ODG 0.30 against the repairs (−0.22, input 0.21), a clean voice nothing (PESQ 4.45).<br><sub>≡ iZotope RX Repair Assistant, Dolby.io Media Enhance</sub> |
+| `.deslop({intensity?, target?})` | a [recipe](#groups-and-recipes): a generated track (Suno, Udio and their kind) remastered by what it carries, landing as a group of the edits it plans, each one of the edits here, planned from a measurement of the sound reaching it: `declip` where samples pile at full scale in runs; the noise part of the top lowered (`deconstruct`'s `band`, over 4 kHz, up to 6 dB × `intensity`) where 5 to 10 kHz reads as noise in nearly every frame (its spectral flatness at its 10th percentile over 0.25, where 23 finished productions keep 0.22 or under at their 90th: 7 of 16 generated tracks measured, 2 of the 23); an `eq` cut of a band's excess over what those productions keep (4 dB at most); then `normalize` to `target` (`'spotify'`: −14 LUFS under −1 dBTP). `await a.plan('deslop')` is the plan, nothing changed: `{ evidence, stages: [{ op, args, call, why }], code }`, `code` the chain as calls to paste in its place (`a.stat('slop')`, its older name). It leaves the faint lines a generator's decoder writes at multiples of its frame rate (Afchar et al., ISMIR 2025): each stands 20 dB or more under the music in its own critical band, nothing heard, and a service reads the file by them. A first hand: the depths are not yet judged by ear, and a top lowered is not a top repaired ([fn/deslop.js](fn/deslop.js), the measurements in audiojs.github.io `.work/deslop/`).<br><sub>≡ Tembrica AI Music Cleaner, Brizm Fix AI Audio (on device), Sunofix</sub> |
 | `.spectral(band?, gain?, {at, duration})` | gain on a time × frequency region, `band` = `[lo, hi]` Hz (an edge at `Infinity` or −Infinity: the spectrum's end); default (or −Infinity) removes it.<br><sub>≡ Audacity spectral edit, FFmpeg `afftfilt`</sub> |
 | `.repair(band?, {at, duration, method?, window?})` | rebuild a damaged range (dropout, beep, click burst) from its surroundings (`band` as `spectral`'s). `method` `'auto'` (default) transplants the passage that joins seamlessly, searched in the `window` s (10) before the range; failing that, AR interpolation up to 70 ms, a sinusoidal bridge beyond. `'ar'`, `'sinusoidal'`, `'similarity'`, `'spectral'` force one.<br><sub>≡ iZotope RX Spectral Repair</sub> |
 | `.declick(threshold?, longest?, {at?, duration?})` | remove clicks: a vinyl tick, a bad splice, a digital glitch, a mouth click on a voice. Each stands `threshold` times (8) out of the AR prediction error around it; how far it reaches and whether it rings on are what explains the sound best, and it is rebuilt as the sound's most likely value under it from 46 ms either side; a pulse with its like 2.5–15 ms away (a voice, a plucked string), the sound's own excitation (a plosive, an attack) or a burst over `longest` ms (6; `Infinity`: no limit) is sound, left alone. Given `{ at, duration }`, the clicks there: looked for only there, none passed over for its likes or its length. Nothing a click doesn't reach changes. Streams about 0.9 s behind. Clicks at 5× the sound around them: ticks 34 dB down, glitches 46, mouth clicks 28, more than iZotope RX 12 De-click and Mouth De-click take off in every kind and size measured (`@audio/denoise-declick`'s README).<br><sub>≡ iZotope RX De-click, Audacity Click Removal</sub> |
@@ -490,7 +490,7 @@ a.dereverb(12)                            // the room 12 dB down
 a.derustle()                              // a clip-on mic's clothing rustle, the room kept
 a.vocos()                                 // a TTS voice made again by a neural vocoder, its frame echo gone
 a.deconstruct(0, -12)                     // the hiss 12 dB down, tones and attacks as they were
-a.deslop()                                // a generated track: what its own measurements ask for, then -14 LUFS
+a.deslop()                                // a generated track: the edits its own measurements ask for, then -14 LUFS
 a.azimuth()                               // a tape's two tracks back in line
 a.dewow({ mode: 'reference', refFreq: 1000 })  // a transfer's wow, read from its calibration tone
 a.desqueak()                              // a guitar's string squeaks
@@ -498,6 +498,53 @@ a.desqueak({ pick: -9, amp: -20 })        // and its harsh picks, and the amp's 
 a.codec('aac', 256)                       // what a 256 kbps AAC stream does to it
 a.codec('gsm')                            // a phone call
 ```
+
+### Groups and recipes
+
+A group is edits that go together under a name. In the edit list it is two markers round them, `['group', { name }]` and `['end']`, which change nothing of the sound: a saved document, the CLI and the repl's chain hold a group as they hold its edits, each edit to look at, change or take out.
+
+```js
+a.group('tone', a => a.highpass(80).gain(-3))   // a callback: the markers round what it calls
+a.group('tone').highpass(80).gain(-3).end()     // no callback: group() opens one, end() closes it
+a.edits                                         // group, highpass, gain, end
+```
+
+An op does one named thing. A recipe decides for you: it measures the sound, plans ordinary ops for it, and lands as a group of those ops, named for it, in its place among the edits. Three are built in: `enhance`, `deslop` and `master`. (`enhance` was `auto` before 2.20, and `--edits` was `--macro`: the old names still run, each with a deprecation notice, and go with 3.0.)
+
+A plan is data: `{ stages: [{ op, args, call, why }], code }`, with what the recipe measured beside it (`evidence`). `a.plan(name, ...args)` gives it for the sound as its edits leave it, changing nothing; `code` is the group as a script writes it, to paste where the recipe was.
+
+```js
+let a = await audio('take.wav')
+let p = await a.plan('deslop')            // nothing changed
+p.code                                    // ".group('deslop', a => a.deconstruct(0, -6, 0, { band: [4000, 24000] }).normalize('spotify'))"
+p.stages[0].why                           // '5 to 10 kHz reads as noise in nearly every frame: flatness 0.40 …'
+
+await a.deslop()                          // landed: a.edits holds group, deconstruct, normalize, end; no deslop
+await a.master(await audio('ref.wav'))    // measures nothing itself: lands at the call, as a group of match and normalize
+```
+
+A recipe that measures lands once the sound is there: where the instance is awaited, or before anything of it renders (read, stream, save, a stat). Until then the edit list holds the call, `['deslop', { … }]`, and a document saved then replays it as a recipe, planned again on the sound it opens; one saved after holds the group, which replays as it is. Each stage carries the recipe's `at`, `duration` and `channel`, and its plan measures what they pick. A plan is made by running it: each stage measured on the sound the ones before it leave, so a recipe that measures renders its input twice, once to plan and once as its edits. On landing the instance says `'plan'` with the plan.
+
+A group's callback can be a recipe of its own. Given the sound as the edits before it leave it, an async one measures there and calls what it finds wanted; it lands as a registered recipe does, once the sound is there, as the group of what it called.
+
+```js
+await a.group('level', async a => {
+  let peak = await a.stat('db')           // of the sound reaching the group
+  if (peak > -1) a.gain(-1 - peak)
+  a.normalize('podcast')
+})
+```
+
+Registered by name, a recipe is `plan(pcm, sampleRate, opts, say)` returning the stages, `pcm` the sound as the edits before it leave it; each stage may say `why`.
+
+```js
+audio.recipe('level', (pcm, sampleRate, { target = -16 }) => ({
+  stages: [{ op: 'highpass', args: [80], why: 'rumble out first' }, { op: 'normalize', args: [target, 'lufs'], why: `${target} LUFS` }]
+}), { params: ['target'] })
+await a.level(-18)                        // a.edits: group, highpass, normalize, end
+```
+
+`{ measures: false }` makes `plan(opts)` alone, landing at the call (`master` is one). A recipe in the repl's list is a plan written by hand; a measuring one pressed in its Edit list is written into the script as the calls it plans, one step of its history.
 
 ### I/O
 
@@ -808,11 +855,12 @@ play [loop]        open player UI
 save PATH          encode and write (or `-` for stdout); `192k` bitrate, `24bit` depth
 check SPEC         pass or fail each rule of a delivery spec, or NAME:LIMIT of your own (exit 1 on a fail)
 compare BEFORE     what changed from BEFORE, measured: a line for each measure past its resolution
+plan RECIPE [ARGS] what a recipe (enhance, deslop, master) would land as, nothing changed: each edit as a call, why under it
 
 # options
 -f --force         overwrite existing output
 --format FMT       override output format
---macro FILE       apply edits from JSON
+--edits FILE       apply the edits a JSON file holds
 --cue FILE         split at cue-sheet tracks (with split)
 --verbose          show progress
 --help, -h         help (or per-op: `audio gain --help`)
@@ -894,6 +942,11 @@ audio talk.mp4 highpass 80hz 4 normalize podcast save talk.clean.mp4
 
 # master to a reference track (tone, width, loudness)
 audio mix.wav master reference.wav save master.wav
+
+# what a recipe lands as, nothing changed; --json: the plan, its edits as --edits reads them back
+audio take.wav plan enhance
+audio track.mp3 plan deslop --json > deslop.json
+audio track.mp3 --edits deslop.json save remaster.wav
 
 # shorten pauses; the same cuts as an EDL for the video editor (.fcpxml, .otio too)
 audio talk.mp4 shrink 0.3 save talk.edl
@@ -997,7 +1050,7 @@ audio --completions fish | source       # fish
 <dd>No ffmpeg: codecs and processing are JS and WASM. Playing and recording in Node go through a small native addon, prebuilt for macOS, Linux (x64, arm64) and Windows (x64), so nothing compiles at install; elsewhere playback falls back to <code>ffplay</code>, SoX or <code>aplay</code>. For the CLI, install globally: <code>npm i -g audio</code>.</dd>
 
 <dt>How big is it?</dt>
-<dd>In a page: 155.5 KB gzipped, the whole library minified (<code>dist/audio.min.js</code>); codecs, plugins and <code>compare</code> load on first use via <code>import()</code>, so unused formats aren't fetched. In Node: <code>npm i audio</code> installs 16.6 MB in 328 packages (every codec and plugin; measured on 2.15.1), nothing compiled; <code>npm i audio --omit=optional</code> 12.1 MB in 116 (the codecs and the core: filters, EQ, loudness, pitch, stretch; measured on 2.15.1), each plugin family then installed by name when used (<code>npm i @audio/dynamics</code>).</dd>
+<dd>In a page: 157.5 KB gzipped, the whole library minified (<code>dist/audio.min.js</code>); codecs, plugins and <code>compare</code> load on first use via <code>import()</code>, so unused formats aren't fetched. In Node: <code>npm i audio</code> installs 16.6 MB in 328 packages (every codec and plugin; measured on 2.15.1), nothing compiled; <code>npm i audio --omit=optional</code> 12.1 MB in 116 (the codecs and the core: filters, EQ, loudness, pitch, stretch; measured on 2.15.1), each plugin family then installed by name when used (<code>npm i @audio/dynamics</code>).</dd>
 
 <dt>How does it handle large files?</dt>
 <dd>Audio is stored in fixed-size pages. In the browser, with <code>{ storage: 'persistent' }</code> (or <code>'auto'</code>, where OPFS exists), cold pages evict to OPFS when memory exceeds budget — auto-sized from <code>navigator.storage.estimate()</code> (quota/4, 64MB..512MB), overridable via <code>{budget}</code>; each instance keeps its own store, its copies share it. Works for decoded files, <code>audio.from(pcm)</code> and pushed streams. Stats stay resident (~7 MB for 2h stereo).</dd>

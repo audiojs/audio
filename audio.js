@@ -13,7 +13,7 @@ export { render, wholeOf } from './plan.js'
 export { keysOf, recall, keep, onto, prefix, rootOf, idOf } from './checkpoint.js'
 
 import audio, { LOAD, loadOps, positional, blame, keeping } from './core.js'
-import { opMethods, widening, builtin } from './plan.js'
+import { opMethods, widening, builtin, land } from './plan.js'
 
 // The package's ops, registered by the modules imported below (an import runs before this line): their edits' values
 // are judged at the call (plan.js judge); an op registered later, the user's or a registry processor, is none of them
@@ -34,7 +34,6 @@ const OPS = {
   leveler: '@audio/dynamics/audio',
   'transient-shaper': '@audio/dynamics/audio',
   unlimit: '@audio/dynamics/audio',
-  auto: '@audio/chain/audio',
   ducker: '@audio/dynamics/audio',
   dehum: '@audio/denoise/audio',
   specsub: '@audio/denoise/audio',
@@ -185,7 +184,7 @@ const OPS = {
 
 // ── Stat plugins ({ stat, compute }, registered as a.stat(name)) ──────────
 const STATS = {
-  // auto()'s plan alone: analyze and plan, nothing rendered (the manifest that hosts auto)
+  // enhance()'s plan alone: analyze and plan, nothing rendered (the manifest that hosts enhance)
   chain: '@audio/chain/audio',
   truepeak: '@audio/loudness/audio',
   lra: '@audio/loudness/audio',
@@ -251,6 +250,8 @@ for (let name of ['dehum', 'specsub', 'wiener', 'omlsa', 'deplosive', 'dewind', 
 async function autowire(a, seen = new Set()) {
   if (seen.has(a)) return
   seen.add(a)
+  // its recipes landed first: their stages are the edits to wire
+  await land(a)
   // a failure is said of its edit (core.js blame); one of a sound an edit takes, of that edit
   for (let [j, e] of a.edits.entries()) try {
     let [type, o] = e, d = audio.op(type)
@@ -303,18 +304,12 @@ import './fn/cuts.js'
 // plugins do, out of a page's bundle (.esbuild.js leaves it beside dist/); it reads the sounds through their methods
 audio.fn.compare = async function(ref) { return (await import('./fn/compare.js')).default.call(this, ref) }
 
-// deslop (a generated track remastered by what it carries) and its plan, stat('slop'): one module, loaded on the first
-// use of either, as compare's is; the op renders ahead (its prepare), so the module is there before a block is played
-let slop = null
-const deslop = async () => slop ??= await import('./fn/deslop.js')
-audio.op('deslop', {
-  params: ['intensity'],
-  prepare: async (a, index) => (await deslop()).prepare(a, index),
-  process: (input, output, ctx) => { if (!slop) throw new Error('deslop: runs ahead of rendering, through read(), stream() or save()'); slop.process(input, output, ctx) },
-})
+// deslop (a generated track remastered by what it carries), a recipe, and its plan, stat('slop'): one module, loaded on
+// the first use of either, as compare's is, out of a page's bundle
+audio.recipe('deslop', async (...a) => (await import('./fn/deslop.js')).plan(...a), { params: ['intensity'] })
 builtin.add(audio.op('deslop'))  // one of the package's own, registered here past the line that gathers them
 audio.stat('slop', {})
-audio.fn.slop = async function(opts) { return (await deslop()).plan.call(this, opts) }
+audio.fn.slop = function(opts) { return this.plan('deslop', opts) }
 
 // ── Ops ─────────────────────────────────────────────────────────────────
 
@@ -358,7 +353,7 @@ import './fn/deepfilter.js'
 import './fn/dereverb.js'
 import './fn/vocos.js'
 import './fn/restore.js'
-import './fn/auto.js'
+import './fn/enhance.js'
 import './fn/declip.js'
 import './fn/recover.js'
 import './fn/derustle.js'

@@ -33,15 +33,15 @@ const check = async (name, fn) => {
 
 await check('the repository\'s root opens the repl', async page => {
   await page.goto(base)
-  await page.waitForURL(/\/repl\/$/, { timeout: 30000 })
+  await page.waitForURL(/\/app\/$/, { timeout: 30000 })
 })
 // a link to a script, as Share copies it: the script deflated, base64url
-const link = async script => base + 'repl/#code=' + Buffer.from(await new Response(new Blob([script]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url')
+const link = async script => base + 'app/#code=' + Buffer.from(await new Response(new Blob([script]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url')
 const chime = await link(`audio('chime.wav').trim().normalize(-1)`)
-// (its empty track drawn, the picture saying so: view.js blank, as test/repl/run.test.js 'a first visit opens on an
+// (its empty track drawn, the picture saying so: view.js blank, as test/app/run.test.js 'a first visit opens on an
 // empty tab' reads it)
 await check('repl opens on an empty tab, its ways in offered', async page => {
-  await page.goto(base + 'repl/')
+  await page.goto(base + 'app/')
   await page.locator('.plot[data-empty]').waitFor({ timeout: 30000 })
 })
 await check('repl opens a link\'s sound, measured', async page => {
@@ -55,8 +55,8 @@ await check('repl cross-origin isolated', async page => {
   await page.locator('.readout[data-of="all"]', { hasText: 'dBFS' }).waitFor({ timeout: 60000 })
 })
 
-// The home's hero (audio.js.org: <audio-repl> as the home writes it, repl/embed.js): what its frame loads before
-// the visitor does anything, gzipped as Pages sends it, the sound apart (repl/README.md, How it is built). The
+// The home's hero (audio.js.org: <audio-app> as the home writes it, app/embed.js): what its frame loads before
+// the visitor does anything, gzipped as Pages sends it, the sound apart (app/README.md, How it is built). The
 // target is 300 KB; BUDGET holds what it is at, so it can't creep further: 561 KB at 2.18.0 (CI's build) and 2.5 % over
 // it, so 15 KB more fails; 525 at 2.15.0, 513 before it, the 12 between the library's WebAssembly kernels and its
 // paged decode. The number records the weight: it does not say the weight is right
@@ -72,7 +72,7 @@ await check(`the home's hero loads ${BUDGET_KB} KB or less gzipped at first`, as
     sizes.set(r.url(), gzipSync(await r.body().catch(() => Buffer.alloc(0))).length)
   })
   await page.setViewportSize({ width: 960, height: 320 })
-  await page.goto(base + 'repl/?embed&ui=' + encodeURIComponent(JSON.stringify(ui)) + new URL(await link(`audio('chime.wav')`)).hash)
+  await page.goto(base + 'app/?embed&ui=' + encodeURIComponent(JSON.stringify(ui)) + new URL(await link(`audio('chime.wav')`)).hash)
   await page.locator('.readout[data-of="all"]', { hasText: 'LUFS' }).waitFor({ timeout: 60000 })
   // what comes after the sound (the deck, the cues' finders) till nothing has come for a while
   while (Date.now() - last < 2000) await page.waitForTimeout(250)

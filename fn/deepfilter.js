@@ -137,7 +137,7 @@ export function removal(neural, pcm, sampleRate, { music = 'pass', weights, devi
   })
 }
 
-/** DeepFilterNet3 that would not load: not in the neural cache and no network, or a URL that serves none (auto() plans
+/** DeepFilterNet3 that would not load: not in the neural cache and no network, or a URL that serves none (enhance() plans
  *  without it) */
 export class Unloaded extends Error {}
 

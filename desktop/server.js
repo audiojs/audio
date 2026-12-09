@@ -54,7 +54,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
     // This server supplies the isolation headers; the service worker only claims the page.
-    if (pathname === '/repl/sw.js') return res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end("self.addEventListener('install', () => self.skipWaiting())\nself.addEventListener('activate', e => e.waitUntil(self.clients.claim()))\n")
+    if (pathname === '/app/sw.js') return res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end("self.addEventListener('install', () => self.skipWaiting())\nself.addEventListener('activate', e => e.waitUntil(self.clients.claim()))\n")
     // the repo's own files, as `npm run serve` serves them
     await serve(root, pathname, search, res)
   } catch (e) { reply(res, e.status ?? 500, { error: e.message, code: e.code }) }

@@ -1,7 +1,7 @@
 # Assets
 
 What the repl loads beside its own modules. `npm run serve` builds them and serves the repository; the repl
-is at `/repl/`. The bundles below are not in git: `node .site-build.js` makes them, as Pages does before it deploys,
+is at `/app/`. The bundles below are not in git: `node .site-build.js` makes them, as Pages does before it deploys,
 the Mac app's server as it starts, and a test before it runs.
 
 - `audio.js`, `wav.js`, `mp3.js`, `flac.js`, `aiff.js`, and `ogg.js` are generated from this checkout and its installed encoders:
@@ -22,9 +22,9 @@ the Mac app's server as it starts, and a test before it runs.
   the JavaScript language, completion, lint, search. Licenses are at the end of the file. `node .site-build.js` refreshes it.
 - `gl-waveform.js` and `gl-spectrogram.js` are the installed gl-waveform 5 and gl-spectrogram 2 (both MIT), the WebGL2 waveform
   and spectrogram (FFT and reassignment on the GPU) the editor draws with, each one module. `node .site-build.js` copies them.
-- The repl's engine is built into `repl/dist/`, which git ignores: `worker.js` and a chunk per plugin and codec, loaded on first use.
+- The repl's engine is built into `app/dist/`, which git ignores: `worker.js` and a chunk per plugin and codec, loaded on first use.
   `node .site-build.js` builds it; the repl must be built before it is served.
 - `geist.woff2` is the Geist variable Latin font, with its OFL license included.
 - `wavefont.woff2` is the variable Wavefont from the local Wavefont 3.6.0 project;
   its SIL Open Font License is included as `OFL-wavefont.txt`.
-- The five samples are generated in `repl/samples.js`: a few seconds each of sparse, distinct strikes that read in the waveform, stereo at 44.1 kHz and about −16 LUFS. chime (an airport chime pair, C4–E4–G4–C5 rising, a pause, then falling, on vibraphone bars with their upper modes and a mallet's click), handpan (a slow phrase in D Kurd, each note tuned to its octave and twelfth with the steel's untuned modes above, the ding ringing along), birdsong (two phrases of gliding, warbling whistles between 1.9 and 2.9 kHz, each ending in a twitter falling from 7 kHz), rhodes (the Just the Two of Us chords, Dbmaj9, C7♭9♭13, Fm9, Ebm9, Ab13 and home to Dbmaj9, the voices stepping down and each long chord struck again after the second beat, on an FM electric piano with the suitcase's tremolo and a tape's wobble) and monitor (a patient monitor's beep near 1 kHz at 72 beats a minute). A Freeverb hall places each. No recording is fetched or uploaded.
+- The five samples are generated in `app/samples.js`: a few seconds each of sparse, distinct strikes that read in the waveform, stereo at 44.1 kHz and about −16 LUFS. chime (an airport chime pair, C4–E4–G4–C5 rising, a pause, then falling, on vibraphone bars with their upper modes and a mallet's click), handpan (a slow phrase in D Kurd, each note tuned to its octave and twelfth with the steel's untuned modes above, the ding ringing along), birdsong (two phrases of gliding, warbling whistles between 1.9 and 2.9 kHz, each ending in a twitter falling from 7 kHz), rhodes (the Just the Two of Us chords, Dbmaj9, C7♭9♭13, Fm9, Ebm9, Ab13 and home to Dbmaj9, the voices stepping down and each long chord struck again after the second beat, on an FM electric piano with the suitcase's tremolo and a tape's wobble) and monitor (a patient monitor's beep near 1 kHz at 72 beats a minute). A Freeverb hall places each. No recording is fetched or uploaded.

@@ -371,7 +371,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   var panels: [Panel] = []
   var panelIds: [NSToolbarItem.Identifier] { panels.map { NSToolbarItem.Identifier("panel." + $0.label) } }
 
-  // An icon of the page's (an SVG, repl/icons.js glyph) at `side` points, a template, so it takes the colour of
+  // An icon of the page's (an SVG, app/icons.js glyph) at `side` points, a template, so it takes the colour of
   // the text it stands by, as the page's take theirs; each drawn once
   var glyphs: [String: NSImage] = [:]
   func glyph(_ svg: String, _ side: CGFloat = 16) -> NSImage? {

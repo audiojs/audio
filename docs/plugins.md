@@ -314,6 +314,14 @@ timeline, so delayed output lands aligned and the final samples flush through
 past-the-end silence. Contract plugins declare `latency` per CONTRACT.md and
 get this automatically.
 
+A stage's input is the sound the stages before it make, from its first sample to its
+last: what they put out while their delay lines fill is not processed, and past the
+timeline's end the stage is given silence, not a filter before it still ringing. So a
+chain renders the same samples as its steps rendered one by one, each read whole and the
+next run on it ([test/fix-plan.js](../test/fix-plan.js)), which is what a kept step
+(`checkpoint.js`) stands on. A stage's response past the sound's ends (a linear-phase
+filter's, half its length each way) is not the next stage's to have.
+
 ### warmup
 
 Input the op must see before an output position to produce it: a number of samples or
@@ -538,7 +546,7 @@ Beyond the registry — kernels whose inputs aren't scalar params ship as plain 
 ## The eval
 
 `npm run eval` (test/eval.js) puts sounds through the library as installed and reads what comes back: it fails when
-a release makes a sound worse. Each case (test/eval/cases.js) is a sound, what is done to it (an op, `auto()`, the
+a release makes a sound worse. Each case (test/eval/cases.js) is a sound, what is done to it (an op, `enhance()`, the
 chain's plan, or a package's own call as its users make it) and what must hold after it:
 
 - **no harm**: the take is not worse than its input on the measure by more than a margin: a part's level 3 dB, two

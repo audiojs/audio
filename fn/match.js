@@ -69,11 +69,14 @@ function kPower(sr) {
 function fitEq(ctx, P, dst, kp) {
   let sr = ctx.sampleRate, src = smooth(P, sr)
   if (!src || !dst) return null
-  let N = 128, off = 0
-  for (let i = 0; i < N; i++) { let f = F0 * (F1 / F0) ** (i / (N - 1)); off += dst(f) - src(f) }
+  // the fit stays under this sound's own Nyquist: a reference at a higher rate has a spectrum above it, and a band
+  // fitted there is no filter at this rate (its coefficients are unstable: a 22.05 kHz take matched to a 44.1 kHz
+  // reference came out NaN over half its samples, its peak infinite)
+  let N = 128, off = 0, top = Math.min(F1, 0.45 * sr)
+  for (let i = 0; i < N; i++) { let f = F0 * (top / F0) ** (i / (N - 1)); off += dst(f) - src(f) }
   off /= N
   let amount = ctx.amount ?? 1, { default: fit, response } = audio.op('match').mod
-  let { bands } = fit(f => amount * (dst(f) - src(f) - off), { fs: sr, bands: ctx.bands ?? 8, fMin: F0, fMax: F1, preamp: false })
+  let { bands } = fit(f => amount * (dst(f) - src(f) - off), { fs: sr, bands: ctx.bands ?? 8, fMin: F0, fMax: top, preamp: false })
   let H = response(bands, 0, sr), num = 0, den = 0
   for (let k = 1; k < P.length; k++) { let w = kp[k] * P[k]; den += w; num += w * 10 ** (H(k * sr / FRAME) / 10) }
   return { co: bands.map(b => TYPES[b.type](b.fc, b.Q, sr, b.gain)), gain: den > 0 && num > 0 ? Math.sqrt(den / num) : 1 }
@@ -160,10 +163,11 @@ audio.op('match', {
   process: match,
 })
 
-/** Master to a reference, Matchering's way: its tone in mid and side, then its integrated loudness (BS.1770), a
- *  true-peak ceiling at -1 dBTP (`ceiling` moves it). Matchering matches RMS of the loudest 15 s pieces and limits
- *  sample peaks at -0.016 dBFS; gated loudness weighs the loud parts, and inter-sample peaks stay under the ceiling. */
-audio.fn.master = function(ref, opts = {}) {
-  let { ceiling, amount, ...rest } = opts
-  return this.match(ref, { midside: true, ...(amount != null && { amount }), ...rest }).normalize(ref, ceiling != null ? { ceiling } : undefined)
-}
+/** Master to a reference, Matchering's way, a recipe that measures nothing itself (plan.js): it lands at the call as a group of its
+ *  two edits, its tone in mid and side (match), then its integrated loudness (BS.1770) under a true-peak ceiling at
+ *  -1 dBTP (normalize; `ceiling` moves it). Matchering matches RMS of the loudest 15 s pieces and limits sample peaks at
+ *  -0.016 dBFS; gated loudness weighs the loud parts, and inter-sample peaks stay under the ceiling. */
+audio.recipe('master', ({ source, ceiling, amount, at, duration, channel, ...rest }) => ({ stages: [
+  { op: 'match', args: [source, { midside: true, ...(amount != null && { amount }), ...rest }], why: "the reference's tone, its mid and its side each matched (Matchering's split)" },
+  { op: 'normalize', args: ceiling != null ? [source, { ceiling }] : [source], why: `the reference's integrated loudness, true peak under ${ceiling ?? -1} dBTP` },
+] }), { params: ['source'], measures: false, nonfinite: { source: true } })

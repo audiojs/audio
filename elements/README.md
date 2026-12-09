@@ -1,12 +1,12 @@
 # Elements
 
 The editor in parts: custom elements a page composes. Each is the HTML face of a module the editor itself runs on
-(`repl/script.js`, `repl/engine.js`, `repl/player.js`), in the light DOM, styled by the page.
+(`app/script.js`, `app/engine.js`, `app/player.js`), in the light DOM, styled by the page.
 
 ```html
 <script type="module" src="https://audio.js.org/audio/elements/index.js"></script>
 
-<audio-sound>
+<audio-clip>
   <audio src="/sounds/take.mp3" data-name="take.mp3" preload="none"></audio>
   <audio-code><pre><code>audio('take.mp3')
   .trim()
@@ -15,19 +15,19 @@ The editor in parts: custom elements a page composes. Each is the HTML face of a
   <audio-wave></audio-wave>
   <audio-play></audio-play> <audio-seek></audio-seek> <audio-time></audio-time>
   <audio-status></audio-status> <audio-open></audio-open> <audio-save></audio-save>
-</audio-sound>
+</audio-clip>
 ```
 
-`index.js` defines them all; each also has its own module (`code.js`, `sound.js`, `wave.js`, `spectrogram.js`,
+`index.js` defines them all; each also has its own module (`code.js`, `clip.js`, `wave.js`, `spectrogram.js`,
 `play.js`, `seek.js`, `time.js`, `status.js`, `open.js`, `save.js`). Demos: [index.html](index.html) (the code block),
-[sound.html](sound.html) (a sound, its pictures and its parts, and an embedded editor as the sound).
+[clip.html](clip.html) (a sound, its pictures and its parts, and an embedded editor as the sound).
 
 ## What loads when
 
 | When | What | Gzipped |
 |---|---|---|
 | The page loads | the elements, the parser, the script's reading | 124 KB |
-| A sound is in sight | the player (`repl/player.js`, `deck.js`) | 19 KB |
+| A sound is in sight | the player (`app/player.js`, `deck.js`) | 19 KB |
 | A reader reaches for a code block | CodeMirror | 108 KB |
 | A picture draws its first sound | its renderer: `gl-waveform` 10 KB, `gl-spectrogram` 26 KB | |
 | The first play or save | the engine's worker, the library's chunks, a decoder | about 370 KB, and the file |
@@ -46,15 +46,15 @@ into it). Its `<pre>` is the text where no script runs.
 | `readonly` | never loads the editor; the text stays coloured and selectable |
 | `focus()` | the keys in it |
 
-In an `<audio-sound>` (or naming one with `for`) it is that sound's script: a file's name typed in `audio('…')` is
+In an `<audio-clip>` (or naming one with `for`) it is that sound's script: a file's name typed in `audio('…')` is
 completed from the sound's files, `⌘↵` plays, `⌘S` saves.
 
-Look: the editor's skin (`repl/skin.css`), set by custom properties on the element: `--color-screen` (its ground),
+Look: the editor's skin (`app/skin.css`), set by custom properties on the element: `--color-screen` (its ground),
 `--color-screen-ink`, `--color-syntax-<word>` (a word each: `call`, `string`, `comment`, `paren`…), `--font-mono`,
 `--font-size-code`. The skin's values come in a cascade layer, `audio`, so any value a page sets wins. A page with
 colours of its own for the words marks its root `data-worn`: the skin's leave, and a word given none takes the text's.
 
-## `<audio-sound>`
+## `<audio-clip>`
 
 One sound as a script makes it: run by the editor's engine, played by its player, saved as the script says. It lays no
 box (`display: contents`).
@@ -75,7 +75,7 @@ it shares one engine, and a name is one file there.
 | `output` | what it came to, for a picture: `{ sampleRate, length, channels }`, or, longer than the page holds (ten minutes of one channel), `{ summary }`; `null` till it has run |
 | `time` | where it is, s (set: goes there) |
 | `playing`, `working` | |
-| `status` | what it does, in a word and a figure: `Decoding 40%`, `Applying auto: denoise 3.1s` |
+| `status` | what it does, in a word and a figure: `Decoding 40%`, `Applying enhance: denoise 3.1s` |
 | `error` | a message, or `''` |
 
 | Method | |
@@ -110,15 +110,15 @@ attributes.
 The pictures are drawn by the renderers the editor's own view draws with, [gl-waveform](https://github.com/dy/gl-waveform)
 and [gl-spectrogram](https://github.com/dy/gl-spectrogram), the whole sound across the element's width. In sight, a
 picture has its sound run (there is no picture of a sound not made); `lazy` waits for the sound to be played. They do
-not zoom, select or show a time row: that is the editor's view (`repl/view.js`), which is not an element yet.
+not zoom, select or show a time row: that is the editor's view (`app/view.js`), which is not an element yet.
 
 ## An embedded editor as the sound
 
-[`<audio-repl>`](../repl/README.md#embed), the whole editor in a frame, answers as a sound too: the parts name it, and
+[`<audio-app>`](../app/README.md#embed), the whole editor in a frame, answers as a sound too: the parts name it, and
 its script is the page's to read and to set.
 
 ```html
-<audio-repl id="take" panel="none"><pre><code>audio('/sounds/take.mp3').trim()</code></pre></audio-repl>
+<audio-app id="take" panel="none"><pre><code>audio('/sounds/take.mp3').trim()</code></pre></audio-app>
 <audio-play for="take"></audio-play> <audio-time for="take"></audio-time> <audio-save for="take"></audio-save>
 <audio-code id="script"><pre><code>audio('/sounds/take.mp3').trim()</code></pre></audio-code>
 <script type="module">
@@ -131,15 +131,15 @@ its script is the page's to read and to set.
 
 It has `code` (set: the frame's script whole, one step of its history), an `input` event when its script changes in
 the frame, `playing`, `working`, `status`, `error`, `duration`, `time`, `opens`, `saves`, `toggle()`, `play()`,
-`pause()`, `save()`, `open(file)`, and the events of `<audio-sound>`. It has no `output`: its picture is its own.
+`pause()`, `save()`, `open(file)`, and the events of `<audio-clip>`. It has no `output`: its picture is its own.
 
 ## Not built
 
 The editor's view as an element: zoom, selection, the time row, notes, edits made on the picture. Before and after,
 loop, history, level, the chain of edits. The editor's own code pane is not yet this `<audio-code>`; the two share
-`repl/script.js`. A long sound's pictures (past ten minutes of one channel) are fed from the engine's summaries and
+`app/script.js`. A long sound's pictures (past ten minutes of one channel) are fed from the engine's summaries and
 are not tested.
 
-Tests: `test/repl/audio-code.test.js`, `audio-sound.test.js` (against the library in Node: a script's length, the
+Tests: `test/app/audio-code.test.js`, `audio-clip.test.js` (against the library in Node: a script's length, the
 bytes it saves), `audio-picture.test.js` (against the renderers' own definitions: a tone's amplitude, a tone's row),
 `embed-sound.test.js`.

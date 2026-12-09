@@ -139,8 +139,11 @@ test('phase: a turn keeps every magnitude, and turns back; 180° negates, sample
   for (let k = Math.ceil(30 * 8192 / sr); k < 20000 * 8192 / sr; k++) if (a[k] > 1e-6 * top) worst = Math.max(worst, Math.abs(10 * Math.log10(b[k] / a[k])))
   ok(worst < 0.5, `magnitude spectrum kept, Welch bins within ${worst.toFixed(3)} dB`)
   ok(Math.abs(10 * Math.log10(energy(z) / energy(x))) < 0.01, 'RMS kept')
-  let [back] = await audio.from([x], { sampleRate: 44100 }).phase(37).phase(-37).read()
-  ok(residual(x, back) < -75, `37° then −37°: ${residual(x, back).toFixed(1)} dB from the input`)
+  // (a turn is made on the sound the turn before it gives, a chain being its steps made one by one: what the first
+  // answers past that sound's ends is not the second's to have, so the two give the input back away from the ends, by
+  // the transformer's reach a turn, D = 4095 samples at 44.1 kHz (fn/phase.js); the ends alone bring the whole to −56 dB)
+  let [back] = await audio.from([x], { sampleRate: 44100 }).phase(37).phase(-37).read(), ends = 2 * 4095
+  ok(residual(x, back, ends, x.length - ends) < -75, `37° then −37°: ${residual(x, back, ends, x.length - ends).toFixed(1)} dB from the input, away from the ends`)
   let [neg] = await audio.from([x], { sampleRate: 44100 }).phase(180).read()
   ok(neg.every((v, i) => v === -x[i]), '180°: negated')
   let [l, r] = await audio.from([x, x], { sampleRate: 44100 }).phase(180, { channel: 1 }).read()

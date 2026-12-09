@@ -265,7 +265,7 @@ const WHOLE = {
   'shrink()': [a => a.shrink(), 'inherent: the automatic threshold reads the whole input'],
   'normalize(-6)': [a => a.normalize(-6), 'inherent: one gain for the whole selection'],
   'copy(1, 1).paste(3)': [a => a.copy(1, 1).paste(3), 'clipboard captures at the end of decode'],
-  'auto()': [a => a.auto(), 'inherent: the take measured whole, rendered ahead (fn/auto.js)'],
+  'enhance()': [a => a.enhance(), 'inherent: the take measured whole, rendered ahead (fn/enhance.js)'],
   // registry atoms declared streaming: false, for their batch kernels (whole-signal oversampling,
   // state built per call, one-call synthesis); each moves out as its atom gains a streaming form
   ...Object.fromEntries(['leveler', 'declip', 'decrackle', 'debreath', 'fm', 'modal', 'paulstretch', 'pitch-shift', 'tune', 'noise', 'chirp', 'pluck', 'risset', 'rhythm', 'sfx', 'kick', 'cymbal', 'snare', 'adsr', 'voice', 'poly', 'stretch-pvoc-lock', 'stretch-pvoc', 'stretch-pghi', 'stretch-wsola', 'stretch-psola', 'stretch-sms', 'stretch-transient', 'stretch-hybrid', 'stretch-paul'].map(n => [`${n}()`, [a => a[n](), 'atom declared streaming: false']])),
@@ -276,15 +276,15 @@ for (let [call, [chain, why]] of Object.entries(WHOLE)) test(`stream: waits for 
   t.ok(first >= 3, first >= 3 ? 'still waits' : `streams now (first output after ${first.toFixed(1)} s): remove it from WHOLE`)
 })
 
-// auto() where its plan puts DeepFilterNet3 (a voice under noise; the model in the neural cache): it waits for the whole
+// enhance() where its plan puts DeepFilterNet3 (a voice under noise; the model in the neural cache): it waits for the whole
 // input, as on X, whose tones its plan holds no denoiser for, then renders what the whole take renders
 const neural = await import('@audio/neural-denoise').catch(() => null)
 const HAS_DFN = !!neural && existsSync(path.join(process.env.AUDIO_NEURAL_CACHE || path.join(os.homedir(), '.cache', 'audiojs', 'neural'), createHash('sha256').update(neural.MODEL).digest('hex')))
-;(HAS_DFN ? test : test.skip)('stream: auto() of a voice under noise, DeepFilterNet3 its denoiser: waits for the whole input, then the whole render', { timeout: 180000 }, async t => {
-  await audio.use('auto')   // the chain stat, which its module registers
+;(HAS_DFN ? test : test.skip)('stream: enhance() of a voice under noise, DeepFilterNet3 its denoiser: waits for the whole input, then the whole render', { timeout: 180000 }, async t => {
+  await audio.use('chain')   // the chain stat
   let { x: [v], fs } = await SOUNDS.voices({ noise: 'pink', snr: 5 }), [x] = await audio.from([v], { sampleRate: fs }).resample(SR).read({ duration: 6 })
   t.is((await audio.from([x], { sampleRate: SR }).stat('chain')).stages.find(s => s.name === 'denoise')?.atom, '@audio/neural-denoise', 'its plan: the neural stage')
-  let { out, first } = await live(a => a.auto(), x), [whole] = await audio.from([x], { sampleRate: SR }).auto().read()
+  let { out, first } = await live(a => a.enhance(), x), [whole] = await audio.from([x], { sampleRate: SR }).enhance().read()
   t.ok(first >= x.length / SR, `first output once the input has ended (${first.toFixed(1)} s of ${(x.length / SR).toFixed(1)})`)
   t.ok(same(out, whole), 'the whole take\'s render, sample for sample')
 })

@@ -1,21 +1,21 @@
 // What a sound's parts share (play.js, seek.js, time.js, status.js, open.js, save.js): how each finds its sound, hears
 // it and is styled.
 //
-// A part is of the <audio-sound> it is inside, or of the one it names, as a <label for> names its control:
+// A part is of the <audio-clip> it is inside, or of the one it names, as a <label for> names its control:
 //
-//   <audio-sound id="take"> … <audio-play></audio-play> </audio-sound>
+//   <audio-clip id="take"> … <audio-play></audio-play> </audio-clip>
 //   <audio-time for="take"></audio-time>
 //
-// It shows the sound's state and calls its methods (sound.js), and holds none of its own: several of a kind show one
+// It shows the sound's state and calls its methods (clip.js), and holds none of its own: several of a kind show one
 // sound alike. What a reader presses in it is a real <button> or <input>, so the keys and a screen reader have it as
 // they have any. Its state is the sound's, said in data-* attributes on the part for a page's CSS (data-playing,
 // data-working, data-error). Its look is next to nothing: the page's font and ink, no ground, in a cascade layer
 // (`audio`) under every rule of the page's.
 
 // the sound a part is of: the one its `for` names, else the nearest it is in; null where there is none. A sound is
-// what answers as <audio-sound> does (sound.js): that element, or another named that keeps its interface (toggle(),
+// what answers as <audio-clip> does (clip.js): that element, or another named that keeps its interface (toggle(),
 // playing and the rest: an embedded editor's element, for the sound in its frame)
-export const soundOf = el => el.hasAttribute('for') ? el.ownerDocument.getElementById(el.getAttribute('for')) : el.closest('audio-sound')
+export const soundOf = el => el.hasAttribute('for') ? el.ownerDocument.getElementById(el.getAttribute('for')) : el.closest('audio-clip')
 const sounds = el => typeof el?.toggle === 'function' && 'playing' in el
 
 // Rules into the page, each set once (by its id), in the skin's own layer
@@ -43,13 +43,13 @@ styles('audio-part-style', `
 @keyframes audio-part-turn { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) { :where(audio-play, audio-save)[data-working] svg.ring { animation: none; } }`)
 
-// the signs: the editor's own stroke (repl/icons.js glyph), and the play and pause its bar draws filled
+// the signs: the editor's own stroke (app/icons.js glyph), and the play and pause its bar draws filled
 const svg = (cls, body, filled = false) => `<svg class="${cls}" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" ${filled ? '' : 'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" '}aria-hidden="true">${body}</svg>`
 export const SIGNS = {
   play: svg('play', '<path d="M8 5v14l11-7z"/>', true),
   pause: svg('pause', '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>', true),
   ring: svg('ring', '<path d="M12 4a8 8 0 1 0 8 8"/>'),
-  // the editor's embed's own two (repl/index.html: Open a file, Save as)
+  // the editor's embed's own two (app/index.html: Open a file, Save as)
   open: svg('sign', '<path d="M12 20V9m-5 5 5-5 5 5M4 5h16"/>'),
   save: svg('sign', '<path d="M12 4v11m-5-5 5 5 5-5M4 19h16"/>')
 }
@@ -68,7 +68,7 @@ export class Part extends HTMLElement {
     this.show(null)
     // (the sound's element may be defined after its parts: found once it is)
     const named = soundOf(this)
-    customElements.whenDefined(named?.localName.includes('-') ? named.localName : 'audio-sound').then(() => {
+    customElements.whenDefined(named?.localName.includes('-') ? named.localName : 'audio-clip').then(() => {
       if (!this.isConnected || this.#sound) return
       const sound = soundOf(this)
       if (!sounds(sound)) return

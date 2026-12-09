@@ -289,6 +289,21 @@ function long(n, type, o) {
 // it (a number as written, a string quoted, a sound by its kind, not its samples)
 const shown = v => Array.isArray(v) ? `[${v.map(shown).join(', ')}]` : isOpts(v) ? '{ … }' : what(v)
 
+/** A name an op had before, each to the one it has now, kept till the major it leaves with. The old name is the new
+ *  one everywhere an op is named: its method (a.auto()), an edit of that name (run()'s, a document's, the command
+ *  line's), a plan asked by it; said once a process, as a deprecation (Node's own warning, --no-deprecation silences
+ *  it; a page's console).
+ *    auto → enhance (2.20; the word said nothing of what it does): to go with 3.0 */
+export const RENAMED = { auto: 'enhance' }
+const told = new Set()
+export function renamed(name) {
+  if (!Object.hasOwn(RENAMED, name)) return name
+  let now = RENAMED[name], said = `audio: ${name}() is ${now}() now; ${name}() goes with audio 3`
+  if (!told.has(name)) { told.add(name); if (typeof globalThis.process?.emitWarning === 'function') globalThis.process.emitWarning(said, 'DeprecationWarning'); else console.warn(said) }
+  return now
+}
+for (let was in RENAMED) fn[was] = function(...a) { return this[renamed(was)](...a) }
+
 /** Normalize an edit to compact ['type', opts] storage form. Accepts ['type'] or ['type', opts], anything else an
  *  error showing that form. An op whose options name another op to do it (`via`: a stretch's method, its algorithm's
  *  own op) gives that op's edit in its place: the edit is that op's from then on, its module the only one loaded for
@@ -303,6 +318,7 @@ function normalizeEdit(edit, sr, call = false) {
     if (n < edit.length) edit = edit.slice(0, n)
   }
   let [type, opts] = Array.isArray(edit) ? edit : []
+  if (typeof type === 'string' && Object.hasOwn(RENAMED, type)) edit = [type = renamed(type), ...edit.slice(1)]
   // after the name, one object of options: values past it or in its place would be dropped and the op render its
   // defaults (a.run(['compressor', -30, 8])); values by position go in it as `args`, mapped as a call's arguments are,
   // and the error shows that form only for an op that takes them (one with params, or a registry op not loaded yet):
@@ -389,34 +405,226 @@ export function opMethods(name) {
   if (alias !== name && /^[A-Za-z_$][\w$]*$/.test(alias) && !fn[alias]) fn[alias] = fn[name]
 }
 
-/** Instance method for op `name`. Positional args map to the op's params at call time (a
- *  `...rest` param takes the remaining ones; a sound first, a keyed processor's key: core.js positional); an op not
- *  registered yet (a registry plugin still to load) keeps them as `args`, mapped once it loads. More positional args
- *  than params is an error, not a silent drop: an op without params takes options only. */
+/** Instance method for op `name`: the edit its call makes (callEdit), run */
 export function opMethod(name) {
-  let method = function(...a) {
-    // an argument passed as undefined is one not passed (options handed on by a caller that has none)
-    while (a.length && a.at(-1) === undefined) a.pop()
-    let hasOpts = a.length && isOpts(a.at(-1))
-    let o = hasOpts ? { ...named(a.pop()) } : {}
-    let d = ops[name]
-    if (d) {
-      let p = positional(d, a)
-      if (!p.at(-1)?.startsWith('...') && a.length > p.length)
-        throw new TypeError(p.length ? `${name}: expected at most ${p.length} argument${p.length === 1 ? '' : 's'} (${p.join(', ')}), got ${a.length}` : `${name}: takes options ({ at, duration, … }), not positional arguments`)
-      mapParams(p, a, o)
-    }
-    else if (a.length) o.args = a
-    // NaN refused at the call: a built-in's values by the shared check (judge) where it reads them; an option it does not
-    // read (a native plugin's own parameter, a function's own option) and another op's (a registry processor, the
-    // user's) as given
-    for (let k in o) if (typeof o[k] === 'number' && Number.isNaN(o[k]) && (!builtin.has(d) || means(d, k, o) === true)) throw new RangeError(`${name}: ${k} is NaN`)
-    if (reshapes(d, o.channel) && (o.at != null || o.duration != null)) throw new TypeError(`${name}: range options not supported for channel-changing ops`)
-    if (o.mix != null && !d?.params?.includes('mix')) mixable(name, o.mix, d, o.channel)
-    return this.run([name, o])
-  }
+  let method = function(...a) { return this.run(callEdit(name, a)) }
   method.op = name  // an op's method, not an instance's own (read, save): a processor may take the name of the one only
   return method
+}
+
+/** The edit a call `name(...a)` makes, [name, options], as its method makes it and a recipe's stage lands. Positional
+ *  args map to the op's params at call time (a `...rest` param takes the remaining ones; a sound first, a keyed
+ *  processor's key: core.js positional); an op not registered yet (a registry plugin still to load) keeps them as
+ *  `args`, mapped once it loads. More positional args than params is an error, not a silent drop: an op without params
+ *  takes options only. */
+export function callEdit(name, a) {
+  a = [...a]
+  // an argument passed as undefined is one not passed (options handed on by a caller that has none)
+  while (a.length && a.at(-1) === undefined) a.pop()
+  let hasOpts = a.length && isOpts(a.at(-1))
+  let o = hasOpts ? { ...named(a.pop()) } : {}
+  let d = ops[name]
+  if (d) {
+    let p = positional(d, a)
+    if (!p.at(-1)?.startsWith('...') && a.length > p.length)
+      throw new TypeError(p.length ? `${name}: expected at most ${p.length} argument${p.length === 1 ? '' : 's'} (${p.join(', ')}), got ${a.length}` : `${name}: takes options ({ at, duration, … }), not positional arguments`)
+    mapParams(p, a, o)
+  }
+  else if (a.length) o.args = a
+  // NaN refused at the call: a built-in's values by the shared check (judge) where it reads them; an option it does not
+  // read (a native plugin's own parameter, a function's own option) and another op's (a registry processor, the
+  // user's) as given
+  for (let k in o) if (typeof o[k] === 'number' && Number.isNaN(o[k]) && (!builtin.has(d) || means(d, k, o) === true)) throw new RangeError(`${name}: ${k} is NaN`)
+  if (reshapes(d, o.channel) && (o.at != null || o.duration != null)) throw new TypeError(`${name}: range options not supported for channel-changing ops`)
+  if (o.mix != null && !d?.params?.includes('mix')) mixable(name, o.mix, d, o.channel)
+  return [name, o]
+}
+
+
+// ── Groups and recipes ──────────────────────────────────────────
+
+// A group is edits that go together under a name: a recipe applied, a preset, a hand's own. In the edit list it is two
+// markers round them, ['group', { name }] and ['end'], which change nothing of the sound: a document, the command line
+// (`group NAME … end`) and the editor's chain hold a group as they hold its edits, each edit to look at, change or take
+// out. Written with a callback, a.group('name', a => a.highpass(40).limiter(-1)), the markers stand round what the
+// callback calls; with none, a.group('name') opens one and a.end() closes it, and one never closed runs to the last edit.
+// A recipe decides the edits: it measures a sound and plans ordinary ops for it (an op does one named thing; what
+// decides for you is a plan). Called, it lands as a group of those ops, named for it, in its place among the edits. A
+// plan is data, { stages: [{ op, args, call, why }], code, … }: what lands, each stage's call as a script writes it and
+// why it is there, `code` the group to paste in the recipe's place. A group's callback may be a recipe of its own: an
+// async one measures the sound that reaches it (await a.stat(…)) and calls what it finds wanted, and lands as a
+// registered recipe does, once the sound is there.
+
+/** An edit still to land: a recipe's, or a group whose callback is still to run (plan: its callback) */
+const lands = e => !!ops[e[0]]?.recipe || e[0] === 'group' && typeof e[1]?.plan === 'function'
+const pending = a => !!a.edits?.some(lands)
+// a group's markers, round `edits`
+const grouped = (name, edits) => [['group', name == null ? {} : { name: String(name) }], ...edits, ['end', {}]]
+// a callback's first run, made where the group was called: its view and what it returned, for the landing to take up
+// where the edits before it are the same still
+const FIRST = new WeakMap()
+
+/** A group: a.group('name', a => a.highpass(40).limiter(-1)), the edits the callback calls between its two markers.
+ *  The callback is given the sound as the edits so far leave it (a view of it: what it measures there is that sound's,
+ *  what it calls there the group's edits). One that returns a promise (an async callback, measuring: await
+ *  a.stat('loudness')) lands once the sound is there, before anything of it renders or where the instance is awaited,
+ *  as a recipe does. With no callback, a.group('name') opens a group and a.end() closes it. */
+fn.group = function(name, plan) {
+  if (typeof name === 'function') [name, plan] = [undefined, name]
+  if (typeof plan !== 'function') return this.run(grouped(name, [])[0])
+  let n = this.edits.length, view = inputOf(this, n), out = plan(view)
+  if (out instanceof Promise) {
+    // (a rejection is the landing's to throw, where it is awaited)
+    out.catch(() => {})
+    let e = ['group', { ...name != null && { name: String(name) }, plan }]
+    FIRST.set(e, { view, out, n })
+    pushEdit(this, e)
+    waits(this)
+    return this
+  }
+  for (let e of grouped(name, view.edits.slice(n))) { pushEdit(this, e); if (lands(e)) waits(this) }
+  return this
+}
+/** The group open closed: a.group('name').highpass(40).end() */
+fn.end = function() {
+  if (this.edits.reduce((n, [t]) => t === 'group' ? n + 1 : t === 'end' ? Math.max(0, n - 1) : n, 0) < 1) throw new TypeError('end: no group is open: a.group(name) opens one')
+  return this.run(['end', {}])
+}
+
+// the markers as ops: they change nothing (each rewritten into no edit at all); their methods are the two above
+audio.op('group', { params: ['name'], expand: () => false })
+audio.op('end', { expand: () => false })
+
+/** Register a recipe, or ask for one: audio.recipe(name, plan, { params, measures }). `plan(pcm, sampleRate, opts, say)`
+ *  → { stages: [{ op, args, why }], … } or its promise: `pcm` the sound as the edits before the recipe leave it, over
+ *  its `at` and `duration`, the channels its `channel` picks; `say(parts)` tells the instance's 'doing' listeners what
+ *  it is working on. Each stage carries the recipe's `at`, `duration` and `channel`. One that measures nothing
+ *  (`measures: false`) is `plan(opts)`, and lands at the call; one that measures lands once the sound is there, before
+ *  anything of it renders (read, stream, save, a stat) or where the instance is awaited. `params`: the options its
+ *  values by position name, as an op's do. audio.recipe() names them all; audio.recipe(name) gives one. */
+audio.recipe = function(name, plan, { params = [], measures = true, ...rest } = {}) {
+  if (!arguments.length) return Object.keys(ops).filter(k => ops[k].recipe)
+  if (arguments.length === 1) return ops[name]?.recipe ? ops[name] : undefined
+  audio.op(name, { ...rest, params, recipe: plan, measures, process: unlanded(name) })
+}
+// a recipe's edit never renders: it lands first. Until it has, a sound counts it as keeping its length and channels
+const unlanded = name => () => { throw new Error(`${name}: a recipe lands as its group of edits before anything renders, and this one has not: read(), stream() or save() the sound, or await it`) }
+
+/** A value as a call writes it: text quoted, a sound by the file it opened (`audio('ref.wav')`, else `ref`), arrays and
+ *  plain objects of those, a number as JavaScript prints it (−0 as 0) */
+export function literal(v) {
+  if (typeof v === 'string') return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  if (typeof v === 'number') return Object.is(v, -0) ? '0' : String(v)
+  if (v?.pages) return typeof v.source === 'string' ? `audio(${literal(v.source)})` : 'ref'
+  if (Array.isArray(v) || ArrayBuffer.isView(v)) return `[${Array.from(v, literal).join(', ')}]`
+  if (v && typeof v === 'object') {
+    let kv = Object.entries(v).filter(([, x]) => x !== undefined)
+    return kv.length ? `{ ${kv.map(([k, x]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : literal(k)}: ${literal(x)}`).join(', ')} }` : '{}'
+  }
+  return String(v)
+}
+/** A stage as a script calls it, `.op(args)`: a dashed name by its camelCase, its method's */
+export const callOf = (op, args) => `.${op.replace(/-+(.)/g, (_, c) => c.toUpperCase())}(${args.map(literal).join(', ')})`
+/** A group as a script writes it, its edits' calls in its callback: .group('name', a => a.highpass(40).limiter(-1)) */
+export const groupOf = (name, calls) => `.group(${name == null ? '' : `${literal(String(name))}, `}a => a${calls.join('')})`
+
+// what a recipe's stages carry of its own options: where it acts
+const CARRIED = ['at', 'duration', 'channel']
+
+/** A plan as it lands: each stage with the recipe's range and channels, its call as written; `code` the group they
+ *  make, named `name`, as a script writes it (nothing, where there is no stage) */
+function complete(p, o, name) {
+  let carry = Object.fromEntries(CARRIED.filter(k => o[k] != null).map(k => [k, o[k]])), own = Object.keys(carry).length
+  let stages = (p.stages ?? []).map(({ op, args = [], why }) => {
+    if (own) args = isOpts(args.at(-1)) ? [...args.slice(0, -1), { ...args.at(-1), ...carry }] : [...args, carry]
+    return { op, args, call: callOf(op, args), why }
+  })
+  return { ...p, stages, code: stages.length ? groupOf(name, stages.map(s => s.call)) : '' }
+}
+
+/** A plan's stages as edits, each as its call makes it, in the group named `name`; no stage, no group */
+const landed = (p, sr, name) => p.stages.length ? grouped(name, p.stages.map(s => callEdit(s.op, s.args))).map(e => normalizeEdit(e, sr, true)) : []
+
+/** Edit `i` of `a`, recipe `d`, planned on the sound the edits before it make (arrived whole, its range and channels) */
+async function measured(a, i, d, [name, o]) {
+  await arrived(a)
+  let input = inputOf(a, i), { at, duration } = o
+  let pcm = await input.read(at != null || duration != null ? { at, duration } : undefined)
+  if (o.channel != null) pcm = pickChannels(pcm, o.channel)
+  // nothing to measure, nothing planned: an empty sound passes as it is
+  if (!pcm[0]?.length) return { stages: [] }
+  return d.recipe(pcm, input.sampleRate, o, stages => emit(a, 'doing', { op: name, stages }))
+}
+
+/** Edit `i` of `a`, a group whose callback is still to run: run on the sound the edits before it make, a view of it,
+ *  → the edits the callback called there. Its first run, made where the group was called, is taken up where those
+ *  edits are the same still; else the callback runs again on the sound as it is now */
+async function called(a, i, e) {
+  let first = FIRST.get(e), view
+  FIRST.delete(e)
+  if (first && first.n === i && first.view.edits.slice(0, i).every((x, k) => x === a.edits[k])) { view = first.view; await first.out }
+  else { view = inputOf(a, i); await e[1].plan(view) }
+  // what the callback called there still to land (a recipe within it), landed there: the group holds what runs
+  await land(view)
+  return view.edits.slice(i)
+}
+
+/** What of `a`'s edits is still to land, landed, the first first: a recipe planned on the sound the edits before it
+ *  make, its stages a group in its place, each an edit; a group's callback run on that sound, what it called between
+ *  the group's markers; the instance told ('change', then 'plan' with { op, ...plan }). Asked again while it lands, the
+ *  one landing is shared; nothing to land, nothing done. One whose input changed while it was planned (an edit before
+ *  it made or taken back) is planned again; one taken away meanwhile, not at all. */
+export function land(a) {
+  if (!pending(a)) return
+  return a._.landing ??= (async () => {
+    try {
+      for (let i; (i = a.edits.findIndex(lands)) >= 0;) {
+        let e = a.edits[i], d = ops[e[0]], before = a.edits.slice(0, i), p, edits
+        try {
+          if (d?.recipe) {
+            // one that measures nothing lands at its call (run); pushed by other means, it lands here as it would there
+            p = complete(d.measures ? await measured(a, i, d, e) : d.recipe(e[1]), e[1], e[0])
+            for (let s of p.stages) if (!ops[s.op] && audio.plugins?.[s.op]) await audio.use(s.op)
+            edits = landed(p, a.sampleRate, e[0])
+          } else {
+            let made = await called(a, i, e), calls = made.map(([op, o]) => callOf(op, Object.keys(o).length ? [o] : []))
+            edits = grouped(e[1].name, made)
+            p = { stages: made.map(([op, o], k) => ({ op, args: Object.keys(o).length ? [o] : [], call: calls[k] })), code: groupOf(e[1].name, calls) }
+          }
+        } catch (err) { throw blame(err, a, a.edits.indexOf(e)) }
+        if (a.edits.indexOf(e) !== i || before.some((x, k) => a.edits[k] !== x)) continue
+        a.edits.splice(i, 1, ...edits)
+        a.version++
+        emit(a, 'change')
+        emit(a, 'plan', { op: e[0], ...p })
+      }
+    } finally {
+      a._.landing = null
+      if (a.then?.lands && !pending(a)) { delete a.then; delete a.catch }
+    }
+  })()
+}
+
+/** `a` thenable while an edit of its still waits to land: awaited, its source arrives and what waits lands */
+function waits(a) {
+  if (a.then?.lands) return
+  let then = (resolve, reject) => Promise.resolve(a.ready).then(() => land(a)).then(() => {
+    if (a.then === then) { delete a.then; delete a.catch }
+    return a
+  }).then(resolve, reject)
+  then.lands = true
+  a.then = then
+  a.catch = reject => then(null, reject)
+}
+
+/** What recipe `name` called with `args` plans for the sound as its edits leave it, nothing changed: { stages: [{ op,
+ *  args, call, why }], code, … }, what a.name(...args) would land there, `code` its group as a script writes it */
+fn.plan = async function(name, ...args) {
+  name = renamed(name)
+  let d = ops[name]
+  if (!d?.recipe) throw new TypeError(`plan: '${name}' is not a recipe (${audio.recipe().join(', ')})`)
+  let [, o] = normalizeEdit(callEdit(name, args), this.sampleRate, true)
+  return complete(d.measures ? await measured(this, this.edits.length, d, [name, o]) : d.recipe(o), o, name)
 }
 
 
@@ -570,6 +778,11 @@ export async function loadRefs(a) {
   for (let r of refs) try { if (r.ready) await r.ready; await r[LOAD]() } catch (e) { throw blame(e, a, holderOf(a, r)) }
 }
 
+// a recipe, or a group's callback still to run, lands before anything of the sound renders, wherever its edits are
+// prepared (audio.js's autowire lands it first, then wires the registry ops its stages name)
+let load = fn[LOAD]
+fn[LOAD] = async function() { await land(this); return load.call(this) }
+
 fn[READ] = async function(offset, duration) {
   if (!this.edits.length) {
     if (audio.ensurePages) await audio.ensurePages(this, offset, duration)
@@ -599,6 +812,8 @@ fn[Symbol.asyncIterator] = fn.stream = async function*(opts) {
   if (this._.ready) await this._.ready
   offset = await fromEnd(this, offset)
   if (this._.disposed) return
+  // a recipe planned on what it measures: a live source's stream waits for its end to land it
+  await land(this)
   await loadRefs(this)
 
   let a = this, sr = a.sampleRate, BS = audio.BLOCK_SIZE
@@ -623,6 +838,8 @@ fn[Symbol.asyncIterator] = fn.stream = async function*(opts) {
     // or when edits were pushed mid-stream (live parameter/op changes during playback)
     // (an edit during a crossfade waits for it to finish: ~20 ms)
     if (avail > builtLen || (a.decoded && !ensured) || (a.version !== lastVer && !xf)) {
+      // a recipe added as it plays lands first (its plan measures the sound whole)
+      if (a.version !== lastVer) await land(a)
       let verChanged = plan != null && a.version !== lastVer, old = plan, warm = null
       lastVer = a.version
       builtLen = Math.max(builtLen, avail)
@@ -682,7 +899,7 @@ fn[Symbol.asyncIterator] = fn.stream = async function*(opts) {
         let len = Math.min(BS, outPos - p)
         for (let b of bufA) b.fill(0, 0, len)
         renderBlock(a, plan.segs, p, len, bufA)
-        applyProcs(a, len < BS ? bufA.map(b => b.subarray(0, len)) : bufA, procs, p, sr)
+        applyProcs(a, len < BS ? bufA.map(b => b.subarray(0, len)) : bufA, procs, p, sr, plan.totalLen)
         p += len
       }
     }
@@ -711,13 +928,13 @@ fn[Symbol.asyncIterator] = fn.stream = async function*(opts) {
 
     if (!rendered(a, plan, outPos, len, bufA)) { await ensurePlan(a, plan, outPos / sr, len / sr); rendered(a, plan, outPos, len, bufA) }
     let src = len < BS ? bufA.map(b => b.subarray(0, len)) : bufA
-    let out = procs.length ? applyProcs(a, src, procs, outPos, sr) : src
+    let out = procs.length ? applyProcs(a, src, procs, outPos, sr, plan.totalLen) : src
     if (xf) {
       // the old render over the same stretch of the timeline, fading out as the new one fades in
       let ob = xf.buf
       if (!rendered(a, xf.plan, xf.pos, len, ob)) { await ensurePlan(a, xf.plan, xf.pos / sr, len / sr); rendered(a, xf.plan, xf.pos, len, ob) }
       let os = len < BS ? ob.map(b => b.subarray(0, len)) : ob
-      let oo = xf.procs.length ? applyProcs(a, os, xf.procs, xf.pos, sr) : os, k = xf.n - xf.left
+      let oo = xf.procs.length ? applyProcs(a, os, xf.procs, xf.pos, sr, xf.plan.totalLen) : os, k = xf.n - xf.left
       for (let c = 0; c < out.length; c++) {
         let o = oo[c % oo.length], y = out[c]
         for (let i = 0; i < len; i++) { let t = Math.min(1, (k + i + 1) / xf.n); y[i] = o[i] * (1 - t) + y[i] * t }
@@ -744,10 +961,21 @@ function rendered(a, plan, pos, len, buf) {
 
 // ── API ────────────────────────────────────────────────────────
 
+/** The last step taken back: an edit, or a group whole, from its 'group' to its 'end' (a recipe landed is one step);
+ *  → the edit, or the group's edits. undo(n): the last n steps, → each */
 fn.undo = function(n = 1) {
   if (!this.edits.length) return n === 1 ? null : []
   let removed = []
-  for (let i = 0; i < n && this.edits.length; i++) removed.push(popEdit(this))
+  for (let i = 0; i < n && this.edits.length; i++) {
+    if (this.edits.at(-1)[0] !== 'end') { removed.push(popEdit(this)); continue }
+    // the group this 'end' closes: back to the 'group' at its depth (one left unopened, a stray 'end': itself alone)
+    let from = this.edits.length - 1
+    for (let depth = 0; from >= 0; from--) { let t = this.edits[from][0]; if (t === 'end') depth++; else if (t === 'group' && !--depth) break }
+    if (from < 0) { removed.push(popEdit(this)); continue }
+    let group = []
+    while (this.edits.length > from) group.unshift(popEdit(this))
+    removed.push(group)
+  }
   return n === 1 ? removed[0] : removed
 }
 
@@ -755,9 +983,13 @@ fn.run = function(...edits) {
   let sr = this.sampleRate
   for (let e of edits) {
     // its values judged before its place is asked: a paste's before its clipboard
-    let ed = normalizeEdit(e, sr, true)
+    let ed = normalizeEdit(e, sr, true), d = ops[ed[0]]
     if (ed[0] === 'paste' && !this.edits.some(e => e[0] === 'copy' || e[0] === 'cut')) throw new Error('paste: clipboard is empty; call copy() or cut() first')
+    // a recipe lands as its group of stages: at once where it measures nothing, else in its place once the sound is
+    // there (land); so does a group whose callback is still to run (a document's, a clone's)
+    if (d?.recipe && !d.measures) { for (let s of landed(complete(d.recipe(ed[1]), ed[1], ed[0]), sr, ed[0])) pushEdit(this, s); continue }
     pushEdit(this, ed)
+    if (lands(ed)) waits(this)
   }
   return this
 }
@@ -779,6 +1011,8 @@ function known(a, key) {
 fn.clone = function() {
   let b = audio.from(this, { sampleRate: this._.sr }), _ = this._
   for (let [type, opts] of this.edits) pushEdit(b, [type, opts ? { ...opts } : {}])
+  // what is still to land lands in the copy as in this, awaited or read
+  if (pending(b)) waits(b)
   // its tags and marks too: the copy plays the same samples through the same edits, so they keep to them as they are
   if (_.metaDone) Object.assign(b._, { metaDone: true, meta: _.meta && { ..._.meta }, markers: _.markers?.map(m => ({ ...m })), regions: _.regions?.map(r => ({ ...r })) })
   if (_.marks?.length) b._.marks = _.marks.map(m => ({ ...m }))
@@ -1168,7 +1402,7 @@ function refVersion(a) {
 export const stampOf = a => `${a.version}:${a._.len}:${refVersion(a)}`
 
 /** process() of an op whose whole output its preparation made, kept on the edit at `key`: its samples at the block's
- *  offset (deepfilter, derustle, auto). */
+ *  offset (deepfilter, derustle, enhance). */
 export const playback = (name, key) => (input, output, ctx) => {
   let done = ctx[key]
   if (!done) throw new Error(`${name}: runs ahead of rendering, through read(), stream() or save()`)
@@ -1538,7 +1772,7 @@ function readStage(a, st, s, n, sg, at) {
       reading = c
       try { renderBlock(a, st.segs, c.pos + T, len, c.buf) } finally { reading = was }
       let src = len < BS ? c.buf.map(b => b.subarray(0, len)) : c.buf
-      let blk = applyProcs(a, src, c.procs, c.pos + T, st.sr)
+      let blk = applyProcs(a, src, c.procs, c.pos + T, st.sr, st.totalLen)
       for (let ch = 0; ch < out.length; ch++) {
         let b = blk[ch % blk.length].subarray(0, len), h = c.hist[ch]
         if (c.pos >= s) out[ch].set(b, c.pos - s)
@@ -1584,18 +1818,32 @@ function returned(type, k, v, ok, t) {
 
 /** Apply process pipeline to a block. Each proc owns output buffers sized to its
  *  stage's channel width (set in initProcs) — channel-count changes are a per-stage
- *  property, not a special case, and the hot path stays allocation-free. */
-function applyProcs(a, bufA, procs, outOff, sr) {
+ *  property, not a special case, and the hot path stays allocation-free. `end`: the
+ *  timeline's length in samples. */
+function applyProcs(a, bufA, procs, outOff, sr, end = Infinity) {
   let cur = bufA
   for (let proc of procs) try {
     let { op, at, dur, channel, ctx } = proc
     if (!op) continue
     let BS = cur[0].length
     // Stage buffers are BLOCK_SIZE; short blocks (boundaries, latency flush) narrow the view
-    let out = proc.out[0].length === BS ? proc.out : proc.out.map(ch => ch.subarray(0, BS))
+    let out = proc.out[0].length === BS ? proc.out : proc.out.map(ch => ch.subarray(0, BS)), whole = out
     // This stage's input content sits preLat cursor samples later than its timeline —
     // all time semantics (blockOffset, ranges, automation) shift back accordingly
     let tOff = outOff - proc.preLat
+    // A stage's sound is what the stages before it make of the timeline, its first sample to its last. What they
+    // give before it (their delay lines still filling: `skip`, the latency before this stage, from where the stream
+    // began) is passed by, silence in its place, unprocessed; what they give past its end as the delay lines flush
+    // (a filter ringing on) is silence to it. So a stage runs as on that sound read first, its frames laid from its
+    // start and its last ones closing on silence: a chain is the samples of its steps made one by one (checkpoint.js)
+    if (proc.skip) {
+      let k = Math.min(proc.skip, BS)
+      proc.skip -= k
+      for (let o of out) o.fill(0, 0, k)
+      if (k === BS) { cur = whole; continue }
+      cur = cur.map(ch => ch.subarray(k)); out = out.map(ch => ch.subarray(k)); tOff += k; BS -= k
+    }
+    if (tOff + BS > end) for (let x of cur) x.fill(0, Math.max(0, end - tOff))
     // the channels it is on: a channel the audio hasn't is an error that says so, not a crash further in
     let chs = channel != null ? resolveChannels(channel, cur.length).chs : null
 
@@ -1633,7 +1881,7 @@ function applyProcs(a, bufA, procs, outOff, sr) {
         s = Math.max(0, Math.min(a0 - tOff, BS))
         e = Math.max(s, Math.min(a1 - tOff, BS))
         if (s > 0 || e < BS) for (let c = 0; c < out.length; c++) out[c].set(cur[c % cur.length])
-        if (e <= s) { cur = out; continue }
+        if (e <= s) { cur = whole; continue }
       }
     }
 
@@ -1669,7 +1917,7 @@ function applyProcs(a, bufA, procs, outOff, sr) {
       blend(proc.mix, dry, out, tOff - proc.lat, sr, builtin.has(proc.desc) && proc.ed[0])
       if (Array.isArray(proc.mix)) proc.mix = proc.mix[1] === 1 ? null : proc.mix[1]
     }
-    cur = out
+    cur = whole
   } catch (err) { throw blame(err, a, editOf(a, proc.ed)) }
   return cur
 }
@@ -1837,7 +2085,7 @@ function initProcs(a, pipeline, totalDur, sr, nch) {
       channel,
       outCh,
       ranged: !!desc.ranged,
-      preLat: myPre, lat,
+      preLat: myPre, lat, skip: myPre,
       out: Array.from({ length: w }, () => new Float32Array(BS)),
       fns, autos, ramp: null, mix, said,
       ctx
@@ -1882,7 +2130,7 @@ export function* streamPlan(a, plan, offset, duration) {
     for (let b of bufA) b.fill(0, 0, len)
     renderBlock(a, segs, outOff, len, bufA)
     let src = len < BS ? bufA.map(b => b.subarray(0, len)) : bufA
-    let out = procs.length ? applyProcs(a, src, procs, outOff, sr) : src
+    let out = procs.length ? applyProcs(a, src, procs, outOff, sr, totalLen) : src
     if (outOff >= sc) yield out.map(b => b.subarray(0, len))
     outOff += len
   }

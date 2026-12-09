@@ -31,40 +31,40 @@ const ND = ['@audio/neural-denoise']
 const SHIFT = { 'phase-lock': [], vocoder: ['@audio/shift-pvoc'], formant: ['@audio/shift-formant'], auto: ['@audio/shift'] }
 const STRETCH = { 'phase-lock': '@audio/stretch-pvoc-lock', vocoder: '@audio/stretch-pvoc', paulstretch: '@audio/stretch-paul' }
 const pkgs = d => d.call ? [d.call] : d.stat ? ['@audio/chain', '@audio/denoise-detect'] : {
-  auto: ['@audio/chain', '@audio/denoise-detect', '@audio/neural-denoise'], deepfilter: ['@audio/neural-denoise'], declip: ['@audio/denoise-declip'],
+  enhance: ['@audio/chain', '@audio/denoise-detect', '@audio/neural-denoise'], deepfilter: ['@audio/neural-denoise'], declip: ['@audio/denoise-declip'],
   pitch: SHIFT[d[2]?.method] ?? [`@audio/shift-${d[2]?.method}`], stretch: [STRETCH[d[2]?.method] ?? `@audio/stretch-${d[2]?.method}`] }[d[0]]
 
 export default [
   // do no harm on a clean voice
-  { id: 'clean voice: auto', sound: ['voices', {}], do: ['auto', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } },
+  { id: 'clean voice: enhance', sound: ['voices', {}], do: ['enhance', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } },
   { id: 'clean voice: deepfilter', sound: ['voices', {}], do: ['deepfilter'], needs: ND, hold: { lost: { back: true }, shown: { harm: 2.5, back: true }, sisdr: { back: true }, estoi: { harm: 0.01, back: true } } },
 
   // voices in noise that stands still (pink) and that moves, at three SNRs: through DeepFilterNet3 as the package's own
-  // users call it (its default limit and floor), and through audio's auto() at 5 dB
+  // users call it (its default limit and floor), and through audio's enhance() at 5 dB
   ...['pink', 'moving'].flatMap(noise => [0, 5, 15].map(snr => (
     { id: `voice in ${noise} noise ${snr} dB: neural-denoise`, sound: ['voices', { noise, snr }], do: DFN, needs: ND, hold: { sisdr: { harm: 0.5, back: true }, bed: { harm: 0.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } }))),
   // audio's deepfilter() mixes the model's output by the package's own mixback(): one take of each kind holds the two
   // together (the package's other calls read as its own, sample for sample, while audio calls it as the package expects)
   { id: 'voice in pink noise 5 dB: deepfilter', sound: ['voices', { noise: 'pink', snr: 5 }], do: ['deepfilter'], needs: ND, hold: { sisdr: { harm: 0.5, back: true }, bed: { harm: 0.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } },
-  ...['pink', 'moving'].map(noise => ({ id: `voice in ${noise} noise 5 dB: auto`, sound: ['voices', { noise, snr: 5 }], do: ['auto', 'speech'], hold: { sisdr: { harm: 0.5, back: true }, bed: { harm: 0.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } })),
+  ...['pink', 'moving'].map(noise => ({ id: `voice in ${noise} noise 5 dB: enhance`, sound: ['voices', { noise, snr: 5 }], do: ['enhance', 'speech'], hold: { sisdr: { harm: 0.5, back: true }, bed: { harm: 0.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } })),
 
   // a take with no voice
   ...['pink', 'moving'].map(kind => ({ id: `${kind} noise alone: neural-denoise`, sound: ['noise', { kind }], do: DFN, needs: ND, hold: { left: { back: true } } })),
   { id: 'pink noise alone: deepfilter', sound: ['noise', { kind: 'pink' }], do: ['deepfilter'], needs: ND, hold: { left: { back: true } } },
 
   // the radio channel
-  { id: 'radio 5 dB: auto', sound: ['radio', { snr: 5 }], do: ['auto', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } },
+  { id: 'radio 5 dB: enhance', sound: ['radio', { snr: 5 }], do: ['enhance', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, lost: { back: true }, shown: { harm: 2.5, back: true }, estoi: { harm: 0.01, back: true } } },
 
   // a short isolated word: 16 frames, where the 2.5 % margin (a word in 12 s of speech) is no line, so shown holds by its
   // bound alone
   { id: 'word: deepfilter', sound: ['word', {}], do: ['deepfilter'], needs: ND, hold: { lost: { back: true }, shown: { back: true } } },
-  { id: 'word: auto', sound: ['word', {}], do: ['auto', 'speech'], hold: { lost: { back: true }, shown: { back: true } } },
+  { id: 'word: enhance', sound: ['word', {}], do: ['enhance', 'speech'], hold: { lost: { back: true }, shown: { back: true } } },
 
   // a tone, a chord and a sung voice are no noise bed
   ...[8000, 48000].map(fs => ({ id: `tone bursts ${fs / 1000} kHz: the chain's plan`, sound: ['tones', { kind: 'bursts', fs }], do: { stat: 'chain', use: 'auto' }, hold: { denoisers: { harm: 0 } } })),
   { id: 'chord 48 kHz: the chain\'s plan', sound: ['tones', { kind: 'chord', fs: 48000 }], do: { stat: 'chain', use: 'auto' }, hold: { denoisers: { harm: 0 } } },
   { id: 'sung voice: the chain\'s plan', sound: ['sung', {}], do: { stat: 'chain', use: 'auto' }, hold: { denoisers: { harm: 0 } } },
-  { id: 'sung voice: auto', sound: ['sung', {}], do: ['auto', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, shown: { harm: 2.5, back: true } } },
+  { id: 'sung voice: enhance', sound: ['sung', {}], do: ['enhance', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, shown: { harm: 2.5, back: true } } },
   { id: 'sung voice: deepfilter', sound: ['sung', {}], do: ['deepfilter'], needs: ND, hold: { lost: { back: true }, shown: { harm: 2.5, back: true } } },
 
   // declip comes back no further from the original than the clipped take was

@@ -684,6 +684,40 @@ test('bake: channel-changing, latency and resampling prefixes', async t => {
   t.ok(rs.subarray(4, -4).every(v => Math.abs(v - g6) < 1e-5), 'resampled stage reads contiguous overlaps without re-seeking artifacts')
 })
 
+// ── A chain is its steps made one by one ──
+// A stage's sound is what the stages before it make of the timeline, from its first sample to its last: it does not
+// process what they give while their delay lines fill (the latency before it), nor hear them ring on past the end as the
+// lines flush. `grid`, late by its frame, halves every other frame, counted from the first sample it is given, and adds
+// a quarter of the sample a frame ahead: where its frames lie, and what it hears past the end, both show in what it
+// gives. `ring` (a one-pole, no latency) rings on past its input's end. Each chain against its steps, each read whole
+// and the next run on what was read: the same samples, read and streamed
+const GRID = 64
+audio.op('grid', { latency: GRID, process: (input, output, ctx) => {
+  let st = ctx.grid ??= { n: 0, line: input.map(() => new Float32Array(GRID)) }
+  for (let c = 0; c < input.length; c++) for (let i = 0, n = st.n; i < input[c].length; i++, n++) {
+    let j = n % GRID, was = st.line[c][j]
+    st.line[c][j] = input[c][i]
+    output[c][i] = was * (Math.floor(n / GRID) % 2 ? .5 : 1) + .25 * input[c][i]
+  }
+  st.n += input[0].length
+} })
+audio.op('ring', { process: (input, output, ctx) => {
+  let st = ctx.ring ??= input.map(() => 0)
+  for (let c = 0; c < input.length; c++) for (let i = 0; i < input[c].length; i++) output[c][i] = st[c] = .98 * st[c] + input[c][i]
+} })
+test('a chain is its steps made one by one: a late stage after one that rings, after a late one, among others', async t => {
+  let x = [Float32Array.from({ length: 5000 }, (_, i) => Math.sin(i / 7) + .3 * Math.sin(i * i))]
+  for (let names of [['grid'], ['ring', 'grid'], ['grid', 'grid'], ['grid', 'ring', 'grid'], ['ring', 'grid', 'grid', 'ring']]) {
+    let made = () => names.reduce((a, n) => a.run([n, {}]), audio.from(x, { sampleRate: sr0 }))
+    let pcm = x
+    for (let n of names) pcm = await audio.from(pcm, { sampleRate: sr0 }).run([n, {}]).read()
+    t.is(maxDiff((await made().read())[0], pcm[0]), 0, `${names.join(' → ')}: read`)
+    let parts = []
+    for await (let b of made()) parts.push(b[0].slice())
+    t.is(maxDiff(cat(parts), pcm[0]), 0, `${names.join(' → ')}: streamed`)
+  }
+})
+
 test('bake: streaming a still-decoding source equals reading it decoded', async t => {
   let done = await audio('test/fixture.wav'), sr = done.sampleRate
   let ins = () => audio.from(Array.from({ length: done.channels }, () => new Float32Array(sr / 10).fill(0.25)), { sampleRate: sr })
@@ -963,7 +997,7 @@ test('documents: an earlier form\'s deepfilter(0), rnnoise(0), its limit of none
   let doc = { source: file, edits, sampleRate: 44100 }, { docEdits } = await import('../core.js')
   for (let form of [undefined, 1, 2]) t.is(docEdits({ ...doc, schemaVersion: form }), none, `form ${form ?? 'none (2.16 and earlier)'}: a limit of none Infinity`)
   t.is(docEdits({ ...doc, schemaVersion: 3 }), edits, 'form 3: as written')
-  // an edit as the CLI's --macro also reads one, an object naming its op
+  // an edit as the CLI's --edits also reads one, an object naming its op
   let objects = [{ type: 'deepfilter', limit: 0 }, { op: 'rnnoise', args: [0] }, { name: 'deepfilter', limit: 12 }, { type: 'gain', value: 0 }]
   t.is(docEdits({ edits: objects, schemaVersion: 2 }), [{ type: 'deepfilter', limit: Infinity }, { op: 'rnnoise', args: [Infinity] }, objects[2], objects[3]], 'an edit as an object, form 2: a limit of none Infinity')
   t.is(docEdits({ edits: objects, schemaVersion: 3 }), objects, 'an edit as an object, form 3: as written')

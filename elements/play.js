@@ -1,4 +1,4 @@
-// <audio-play>: plays its sound and pauses it (part.js: of the <audio-sound> it is in, or the one its `for` names).
+// <audio-play>: plays its sound and pauses it (part.js: of the <audio-clip> it is in, or the one its `for` names).
 // The first press runs the script, a ring turning in the button till the sound is in. data-playing while it plays,
 // data-working while the sound is made; --played, how far through it is, 0 to 1, for a page to draw (the editor's own
 // play button draws it as a ring round itself).

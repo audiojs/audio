@@ -42,10 +42,16 @@ type AudioSource = AudioInstance | AudioBuffer | Float32Array[] | number
 type FilterType = 'highpass' | 'lowpass' | 'bandpass' | 'notch' | 'eq' | 'lowshelf' | 'highshelf' | 'allpass'
 /** A delivery spec with a loudness target (fn/specs.js): Apple's is podcast, EBU's broadcast; 'streaming', Spotify's former name, still read */
 type Delivery = 'podcast' | 'spotify' | 'broadcast' | 'apple' | 'ebu'
+/** A recipe's plan (plan()): the edits it lands as, each a stage with its op, its arguments, its call as a script writes it
+ *  and why it is there; `code`, the group they make as a script writes it, to paste in the recipe's place; what it
+ *  measured, as the recipe gives it */
+type Plan = { stages: { op: string, args: unknown[], call: string, why?: string }[], code: string, evidence?: unknown, notes?: string[] }
 /** deslop()'s plan, slop(): what was measured (each band's level over the 0.5 to 2 kHz band's, dB; the flatness of 5 to
  *  10 kHz at its 10th percentile and its median; the 0.5 to 2 kHz band over the whole sound; runs of samples at full
  *  scale and their share) and the stages it asks for, each an edit with its arguments, its call as written and why */
-type SlopPlan = { evidence: { body: number, pres: number, high: number, air: number, flat: number, flatMid: number, runs: number, railed: number }, stages: { op: string, args: unknown[], call: string, why: string }[], code: string }
+type SlopPlan = Plan & { evidence: { body: number, pres: number, high: number, air: number, flat: number, flatMid: number, runs: number, railed: number } }
+type EnhanceType = 'speech' | 'music' | 'voice-music'
+type EnhanceOpts = { type?: EnhanceType, intensity?: number, targetLufs?: number, ceiling?: number, at?: Time, duration?: Time, d?: Time, channel?: number | number[] }
 type RepairOpts = { at: Time, duration: Time, method?: 'auto' | 'ar' | 'sinusoidal' | 'similarity' | 'spectral', window?: number }
 /** Where the noise plays alone (a range of the op's input, or several), or its print (dB per band, one or per channel) */
 /** `band` [low, high] Hz: only those frequencies gained, the rest as they were */
@@ -126,8 +132,11 @@ export interface AudioInstance {
   on(event: 'metadata', fn: (event: { sampleRate: number, channels: number, estDuration: number | null }) => void): this
   on(event: 'data', fn: (event: { delta: ProgressDelta, offset: number, sampleRate: number, channels: number }) => void): this
   on(event: 'progress', fn: (event: { offset: number, total: number }) => void): this
-  /** A step reading its input whole first (auto) says the part of it starting: 'analysis', then the stages it applies */
+  /** A step reading its input whole first (a recipe planning, a model's run) says the part of it starting: enhance's
+   *  'analysis', then each stage it measures through */
   on(event: 'doing', fn: (event: { op: string, stages: string[] }) => void): this
+  /** A recipe landed, or a group's callback run: its plan, the group of edits now in its place */
+  on(event: 'plan', fn: (plan: Plan & { op: string }) => void): this
   on(event: 'timeupdate', fn: (time: number) => void): this
   on(event: 'ended', fn: () => void): this
   on(event: 'play', fn: () => void): this
@@ -339,14 +348,48 @@ export interface AudioInstance {
    *  Streams `lookahead` seconds (10) behind the input, refitting as the analyzed length doubles. */
   /** Match EQ toward a reference; `midside`: a stereo pair's mid and side apart, the side to the reference's width */
   match(reference: AudioSource, amount?: number, opts?: { bands?: number, lookahead?: number, midside?: boolean }): this
-  /** Master to a reference track: match in mid and side, then its integrated loudness under a true-peak ceiling (-1 dBTP) */
+  /** A recipe: master to a reference track, landing at the call as a group of two edits, match in mid and side, then normalize to
+   *  its integrated loudness under a true-peak ceiling (-1 dBTP) */
   master(reference: AudioSource, opts?: { ceiling?: number, amount?: number, bands?: number, lookahead?: number }): this
-  /** A generated track (Suno, Udio and their kind) remastered by what it carries, a first hand: each stage one of these
-   *  edits, planned from a measurement of the sound reaching it (declip, the top's noise part lowered, a band standing over
-   *  what finished music keeps cut), then `target`'s loudness ('spotify') under -1 dBTP. `intensity` 0..2 scales the stages
-   *  that shape the sound. Rendered ahead of playing. The plan with its evidence, nothing changed: slop() */
-  deslop(intensity?: number, opts?: { target?: Delivery }): this
-  deslop(opts: { intensity?: number, target?: Delivery }): this
+  /** A recipe: a generated track (Suno, Udio and their kind) remastered by what it carries, a first hand, landing as a
+   *  group of the edits it plans, each planned from a measurement of the sound reaching it (declip, deconstruct: the top's noise part
+   *  lowered, eq: a band standing over what finished music keeps cut), then normalize to `target`'s loudness ('spotify')
+   *  under -1 dBTP. `intensity` 0..2 scales the stages that shape the sound. It lands once the sound is there (await it,
+   *  or as it is read); the plan with its evidence, nothing changed: plan('deslop') */
+  deslop(intensity?: number, opts?: { target?: Delivery, at?: Time, duration?: Time, channel?: number | number[] }): this
+  deslop(opts: { intensity?: number, target?: Delivery, at?: Time, duration?: Time, channel?: number | number[] }): this
+  /** A recipe: the take repaired and finished by what @audio/chain measures in it, landing as a group of the edits it plans, each this
+   *  library's own op where one runs the stage as chain does (declip, declick, deplosive, highpass, dehum, omlsa or
+   *  deepfilter, dereverb, deesser, multiband, limiter), stage() where none does, chain's gain as gain(dB). 'speech' to
+   *  -16 LUFS, 'music' and 'voice-music' to -14, true peak under `ceiling` (-1 dBTP). It lands once the sound is there
+   *  (await it, or as it is read); the plan, nothing changed: plan('enhance'); chain's recipe alone, no model run: stat('chain') */
+  enhance(type?: EnhanceType, intensity?: number, opts?: EnhanceOpts): this
+  enhance(opts: EnhanceOpts): this
+  /** @deprecated enhance(): the same recipe under its name till 2.20, removed in audio 3 */
+  auto(type?: EnhanceType, intensity?: number, opts?: EnhanceOpts): this
+  /** @deprecated enhance() */
+  auto(opts: EnhanceOpts): this
+  /** One of @audio/chain's stages as chain runs it, where enhance() plans one this library has no op of its own for: 'eq'
+   *  (its linear-phase FIR to a correction curve, dB a bin from 0 Hz to Nyquist), 'multiband' (its glue at `freqs`),
+   *  'width' (side gain toward a reference's width). Whole-render */
+  stage(name: 'eq' | 'multiband' | 'width', settings?: { correction?: number[], taps?: number, freqs?: number[], threshold?: number, ratio?: number, upThreshold?: number, upRatio?: number, depth?: number, attack?: number, release?: number, makeup?: number, width?: number, at?: Time, duration?: Time, d?: Time, channel?: number | number[] }): this
+  /** A group: edits that go together under a name, two markers round them in the edit list ('group', 'end'), which
+   *  change nothing of the sound. With a callback, the markers stand round what it calls on the sound it is given, the
+   *  sound as the edits so far leave it; an async callback may measure there first (await a.stat(…)) and lands once the
+   *  sound is there, as a recipe does. With none, group(name) opens a group and end() closes it */
+  group(name: string, edits: (a: this) => unknown): this
+  group(edits: (a: this) => unknown): this
+  group(name?: string): this
+  /** The group open closed: a.group('tone').highpass(80).end() */
+  end(): this
+  /** What a recipe would land as on the sound as its edits leave it, nothing changed: its stages, each with its call and
+   *  why, and `code`, their group as a script writes it, to paste in its place */
+  plan(name: 'deslop', intensity?: number, opts?: { target?: Delivery, at?: Time, duration?: Time, channel?: number | number[] }): Promise<SlopPlan>
+  plan(name: 'deslop', opts: { intensity?: number, target?: Delivery, at?: Time, duration?: Time, channel?: number | number[] }): Promise<SlopPlan>
+  plan(name: 'enhance', type?: EnhanceType, intensity?: number, opts?: EnhanceOpts): Promise<Plan & { evidence: Record<string, unknown>, recipe: { stages: { name: string, atom: string, params: Record<string, unknown>, why: string }[] } }>
+  plan(name: 'enhance', opts: EnhanceOpts): Promise<Plan & { evidence: Record<string, unknown>, recipe: { stages: { name: string, atom: string, params: Record<string, unknown>, why: string }[] } }>
+  plan(name: 'master', reference: AudioSource, opts?: { ceiling?: number, amount?: number, bands?: number, lookahead?: number }): Promise<Plan>
+  plan(name: string, ...args: unknown[]): Promise<Plan>
   /** Moved in time onto a reference it plays with (a part remade or recorded apart): its head cut where it is late, silence
    *  before it where early. The lag by the waveforms' GCC-PHAT where they share one, else by their onsets; within ±`within` s
    *  (10), read from the first `span` s (60). Found before rendering, its input and the reference read whole */
@@ -791,6 +834,13 @@ declare namespace audio {
   function op(): Record<string, OpDescriptor>
   function op(name: string): OpDescriptor | undefined
   function op(name: string, descriptor: OpDescriptor | Function): void
+  /** Recipe registration and query: a recipe measures a sound and plans ordinary ops for it; called, it lands as a group
+   *  of those ops, named for it, each its own edit. `plan(pcm, sampleRate, opts, say)` gets the sound as the edits before it leave it (over its `at`
+   *  and `duration`, the channels its `channel` picks, each stage carrying those too); `measures: false`, `plan(opts)`,
+   *  landing at the call. `params`: the options its values by position name. With no arguments, the recipes' names */
+  function recipe(): string[]
+  function recipe(name: string): OpDescriptor | undefined
+  function recipe(name: string, plan: ((pcm: Float32Array[], sampleRate: number, opts: Record<string, unknown>, say: (parts: string[]) => void) => { stages: { op: string, args?: unknown[], why?: string }[], [k: string]: unknown } | Promise<{ stages: { op: string, args?: unknown[], why?: string }[], [k: string]: unknown }>) | ((opts: Record<string, unknown>) => { stages: { op: string, args?: unknown[], why?: string }[], [k: string]: unknown }), opts?: { params?: string[], measures?: boolean }): void
   /** Stat registration and query */
   interface StatDescriptor {
     /** Per-block computation during decode */
@@ -815,7 +865,7 @@ declare namespace audio {
    *  by a key naming the model and the input's samples. Unset by default (made each time, shared only while it is made); the editor
    *  keeps them in the browser; `audio.memo = new Map()` keeps them in memory, so a voice and its rest split apart run the model once. */
   let memo: { get(key: string): Promise<Float32Array[] | null>, set(key: string, channels: Float32Array[]): Promise<void> } | null | undefined
-  /** Where jobs that go out to threads (parallel.js: declip()'s and auto()'s rebuild) run in a page or a worker: a () → Worker whose entry
+  /** Where jobs that go out to threads (parallel.js: declip()'s and enhance()'s rebuild) run in a page or a worker: a () → Worker whose entry
    *  calls parallel.js's serve(). Node uses worker threads of its own; unset elsewhere, the jobs run in turn, the same samples either way. */
   let worker: (() => Worker) | null | undefined
   /** Stat plugin — whole-signal analyzer registered as a.stat(name) */

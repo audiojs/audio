@@ -445,16 +445,16 @@ test('rnnoise, deepfilter: without @audio/neural-denoise each names the package,
 	} finally { if (loaded) audio.op('rnnoise', loaded) }
 })
 
-;(neural ? test : test.skip)('deepfilter, derustle, auto: a @audio/neural-denoise older than 0.8.1 refused, naming its version and the one needed', async () => {
+;(neural ? test : test.skip)('deepfilter, derustle, enhance: a @audio/neural-denoise older than 0.8.1 refused, naming its version and the one needed', async () => {
 	let { denoiser } = await import('../fn/deepfilter.js'), { dirty } = take(5), sine = Float32Array.from({ length: SR }, (_, i) => 0.3 * Math.sin(2 * Math.PI * 440 * i / SR))
 	let says = (op, v) => `${op}: @audio/neural-denoise ${v} is installed, and audio ${audio.version} needs 0.8.1 or later (npm i @audio/neural-denoise@^0.8.1)`
 	// the package as installed, its package.json saying `version` (null: a file a bundle cannot reach), its exports as `as` makes them
 	let stub = (version, as = m => m) => (spec, orig) => spec === '@audio/neural-denoise/package.json' ? (version == null ? Promise.reject(new Error('not in this bundle')) : Promise.resolve({ default: { version } }))
 		: spec === '@audio/neural-denoise' ? orig(spec).then(as) : orig(spec)
 	for (let v of ['0.5.0', '0.7.0', '0.8.0']) await withImport(stub(v), async () => {
-		for (let [op, f] of [['deepfilter', a => a.deepfilter()], ['derustle', a => a.derustle()], ['auto', a => a.auto()]])
+		for (let [op, f] of [['deepfilter', a => a.deepfilter()], ['derustle', a => a.derustle()], ['enhance', a => a.enhance()]])
 			is(await f(audio.from([dirty], { sampleRate: SR })).read().then(() => null, e => e.message), says(op, v), `${v}: ${op}, at its first read`)
-		ok((await audio.from([sine], { sampleRate: SR }).auto().read())[0].length === SR, `${v}: auto() of a take whose plan holds no denoiser renders`)
+		ok((await audio.from([sine], { sampleRate: SR }).enhance().read())[0].length === SR, `${v}: enhance() of a take whose plan holds no denoiser renders`)
 	})
 	for (let v of ['0.8.1', '0.8.2', '0.9.0', '1.0.0']) await withImport(stub(v), async () => ok(await denoiser('deepfilter'), `${v}: taken`))
 	// no package.json to read: its mixback() asked. 0.7.0's reads a limit of 0 as none; 0.8.0's has no `everywhere`
@@ -661,7 +661,7 @@ test('deepfilter: the model hears a voice in a room without the room\'s predicti
 })
 
 // ════════════════════════════════════════════════════════════════════════════
-// auto (@audio/chain's, the registry's, hosted by fn/auto.js): a bed under speech goes to DeepFilterNet3 where
+// enhance (@audio/chain's plan, a recipe of fn/enhance.js's landing as a group of its stages): a bed under speech goes to DeepFilterNet3 where
 // @audio/neural-denoise is installed, to chain's own OM-LSA without it, and to it where the model passes the take as
 // music. The voice: VoiceBank's test speaker p232 (Valentini-Botinhao et al. 2016, CC BY 4.0; the data cache, as
 // bench/rx/assistant.mjs reads it), under white noise; measured against it through the recipe's own tone filters
@@ -681,22 +681,27 @@ function sisdr(r, y) {
 // the reference through a recipe's tone stages
 const toned = async (ref, recipe, fs) => (await import('@audio/chain')).apply([ref], { ...recipe, stages: recipe.stages.filter(s => s.name === 'hpf' || s.name === 'eq') }, { fs })[0]
 
-test('auto: without @audio/neural-denoise, chain\'s own denoiser: the take as chain renders it, the recipe saying so', async () => {
+test('enhance: without @audio/neural-denoise, chain\'s own denoiser: the take as chain renders it, the recipe saying so', async () => {
 	let { dirty } = take(15), { default: chain } = await import('@audio/chain')
 	await classical(async () => {
-		let said = [], a = audio.from([dirty], { sampleRate: SR }).auto().on('doing', e => said.push(e))
+		let said = [], a = audio.from([dirty], { sampleRate: SR }).enhance().on('doing', e => said.push(e))
 		let [y] = await a.read(), want = chain([dirty], { fs: SR, type: 'speech' })
 		ok(want.recipe.stages.some(s => s.name === 'denoise' && s.atom === '@audio/denoise-omlsa'), `OM-LSA takes the bed: ${want.recipe.stages.map(s => s.name)}`)
-		is(said, [{ op: 'auto', stages: ['analysis'] }, { op: 'auto', stages: [...new Set(want.recipe.stages.map(s => s.name))] }], 'the parts it runs, said as each starts')
-		is(maxDiff(y, want.channels[0]), 0, 'chain() itself, sample for sample')
+		is(said, [{ op: 'enhance', stages: ['analysis'] }, ...want.recipe.stages.map(s => ({ op: 'enhance', stages: [s.name] }))], 'the parts it runs, said as each starts: the analysis, then each stage it plans through')
+		// it lands as its stages, OM-LSA as omlsa(), which streams by blocks where chain runs it whole: its sums in another
+		// order, so within a float's rounding of chain's render; but in its last frame (1024 samples here), where in one
+		// chain of edits the highpass's ring past the end reaches its lookahead, and chain's stage-by-stage run has silence
+		ok(!a.edits.some(e => e[0] === 'enhance') && a.edits.some(e => e[0] === 'omlsa'), `landed as its stages: ${a.edits.map(e => e[0])}`)
+		let N = 1024, head = maxDiff(y.subarray(0, -N), want.channels[0].subarray(0, -N)), last = maxDiff(y.subarray(-N), want.channels[0].subarray(-N))
+		ok(head < 1e-6 && last < 0.01, `chain() itself, within a float's rounding (${head.toExponential(1)}) but its last frame (${last.toExponential(1)})`)
 		is((await audio.from([dirty], { sampleRate: SR }).chain()).stages.find(s => s.name === 'denoise').atom, '@audio/denoise-omlsa', 'the chain stat\'s recipe')
 	})
 })
 
-;(HAS_DFN && existsSync(VB) ? test : test.skip)('auto: a bed under a voice goes to DeepFilterNet3: near the voice what the model took comes back by the stage\'s limit, SI-SDR 1 dB over chain\'s own; the recipe and its code() say so', NEURAL_RUN, async () => {
-	let { render } = await import('../fn/auto.js'), { code } = await import('@audio/chain')
+;(HAS_DFN && existsSync(VB) ? test : test.skip)('enhance: a bed under a voice goes to DeepFilterNet3: near the voice what the model took comes back by the stage\'s limit, SI-SDR 1 dB over chain\'s own; the recipe and its code() say so', NEURAL_RUN, async () => {
+	let { render } = await import('../fn/enhance.js'), { code } = await import('@audio/chain')
 	let [ref] = await audio(VB).read(), x = noisy(ref, 5), fs = 48000
-	let [y] = await audio.from([x], { sampleRate: fs }).auto().read(), { channels, recipe } = await render([x], { sampleRate: fs, type: 'speech' })
+	let [y] = await audio.from([x], { sampleRate: fs }).enhance().read(), { channels, recipe } = await render([x], { sampleRate: fs, type: 'speech' })
 	is(maxDiff(y, channels[0]), 0, 'the op renders what render() makes')
 	let d = recipe.stages.find(s => s.name === 'denoise')
 	is(d.atom, '@audio/neural-denoise', `the denoiser that ran: ${JSON.stringify(d.params)}`)
@@ -719,11 +724,11 @@ test('auto: without @audio/neural-denoise, chain\'s own denoiser: the take as ch
 // In the voice's pauses, 0.3 s and more from it, the stage takes the noise to its floor where the model leaves it none
 // and to its limit where it does: on the eval's voices under pink and under moving noise 5 dB down (test/eval/sounds.js,
 // its measures), the noise there 10 dB further under the voice than chain's own leaves it, and SI-SDR 1 dB higher
-;(HAS_DFN ? test : test.skip)('auto: on the eval\'s voices under noise, DeepFilterNet3\'s pauses 10 dB further down than chain\'s own, SI-SDR 1 dB higher', NEURAL_RUN, async () => {
+;(HAS_DFN ? test : test.skip)('enhance: on the eval\'s voices under noise, DeepFilterNet3\'s pauses 10 dB further down than chain\'s own, SI-SDR 1 dB higher', NEURAL_RUN, async () => {
 	let { SOUNDS } = await import('./eval/sounds.js'), { read } = await import('./eval/measures.js')
 	for (let noise of ['pink', 'moving']) {
 		let snd = await SOUNDS.voices({ noise, snr: 5 }), ctx = { ...snd, x: snd.x[0] }
-		let y = await audio.from(snd.x, { sampleRate: snd.fs }).auto().read(), c = await classical(() => audio.from(snd.x, { sampleRate: snd.fs }).auto().read())
+		let y = await audio.from(snd.x, { sampleRate: snd.fs }).enhance().read(), c = await classical(() => audio.from(snd.x, { sampleRate: snd.fs }).enhance().read())
 		let [bed, was, got, had] = [await read('bed', y, ctx), await read('bed', c, ctx), await read('sisdr', y, ctx), await read('sisdr', c, ctx)]
 		ok(bed > was + 10, `${noise} noise: the pauses ${bed.toFixed(1)} dB under the voice, chain's own ${was.toFixed(1)}`)
 		ok(got > had + 1, `${noise} noise: SI-SDR ${got.toFixed(2)} dB, chain's own ${had.toFixed(2)}`)
@@ -735,9 +740,9 @@ test('auto: without @audio/neural-denoise, chain\'s own denoiser: the take as ch
 // neural cache an empty folder, fetch one that records each request and refuses it) the render asks for the model and,
 // refused, takes chain's own denoiser in the stage's place, its recipe's notes saying why: the take as without the
 // package, never an error, nothing written into the cache
-;(neural ? test : test.skip)('auto: the plan loads no model; offline the render takes chain\'s own denoiser, its notes saying so', NEURAL_RUN, async () => {
-	await audio.use('auto')   // the chain stat, which its module registers
-	let { render } = await import('../fn/auto.js'), { dirty } = take(5), { mkdtempSync, readdirSync, rmSync } = await import('node:fs')
+;(neural ? test : test.skip)('enhance: the plan loads no model; offline the render takes chain\'s own denoiser, its notes saying so', NEURAL_RUN, async () => {
+	await audio.use('chain')   // the chain stat
+	let { render } = await import('../fn/enhance.js'), { dirty } = take(5), { mkdtempSync, readdirSync, rmSync } = await import('node:fs')
 	let dir = mkdtempSync(path.join(os.tmpdir(), 'audio-neural-')), env = process.env.AUDIO_NEURAL_CACHE, fetched = globalThis.fetch, asked = [], called = []
 	process.env.AUDIO_NEURAL_CACHE = dir
 	globalThis.fetch = async url => { asked.push(String(url)); throw new TypeError('fetch failed: offline') }
@@ -745,12 +750,12 @@ test('auto: without @audio/neural-denoise, chain\'s own denoiser: the take as ch
 		// chain's plan with a note of its own, which the stage's note follows
 		let own = "chain's note", noting = m => ({ ...m, plan: (...a) => { let r = m.plan(...a); return { ...r, notes: [...r.notes ?? [], own] } } })
 		await withImport((spec, orig) => spec === '@audio/neural-denoise' ? orig(spec).then(m => ({ ...m, ...Object.fromEntries(['load', 'default', 'guard', 'mixback'].map(k => [k, (...a) => (called.push(k), m[k](...a))])) }))
-			: spec === audio.plugins.auto ? orig(spec).then(noting) : orig(spec), async () => {
+			: spec === audio.plugins.chain ? orig(spec).then(noting) : orig(spec), async () => {
 			let plan = await audio.from([dirty], { sampleRate: SR }).stat('chain')
 			is(plan.stages.find(s => s.name === 'denoise')?.atom, '@audio/neural-denoise', 'the plan names the neural stage')
 			is([asked, called], [[], []], 'asking for the plan: nothing fetched, the package\'s load, run, guard and mix not called')
-			ok(plan.notes?.[0] === own && /^DeepFilterNet3 and its music guard hear the take as auto\(\) renders it/.test(plan.notes[1]) && plan.notes.length === 2, `the plan's own note, then the stage's: ${plan.notes}`)
-			let [y] = await audio.from([dirty], { sampleRate: SR }).auto().read(), r = await render([dirty], { sampleRate: SR, type: 'speech' })
+			ok(plan.notes?.[0] === own && /^DeepFilterNet3 and its music guard hear the take as enhance\(\) renders it/.test(plan.notes[1]) && plan.notes.length === 2, `the plan's own note, then the stage's: ${plan.notes}`)
+			let [y] = await audio.from([dirty], { sampleRate: SR }).enhance().read(), r = await render([dirty], { sampleRate: SR, type: 'speech' })
 			ok(asked.length > 0 && called.includes('load'), `the render asks for the model: ${asked.length} request(s), each refused`)
 			is(r.recipe.stages.find(s => s.name === 'denoise').atom, '@audio/denoise-omlsa', "offline: chain's own denoiser in the stage's place")
 			ok(r.recipe.notes?.[0] === own && /^DeepFilterNet3 did not load \(.*\): chain's own denoiser takes the bed/.test(r.recipe.notes[1]) && r.recipe.notes.length === 2, `the plan's own note, then why: ${r.recipe.notes}`)
@@ -767,7 +772,7 @@ test('auto: without @audio/neural-denoise, chain\'s own denoiser: the take as ch
 
 // The plan asked for first, in a process of its own (a module once loaded stays loaded): a.stat('chain') loads the
 // manifest that hosts it, as a registry stat loads inside a.stat(name)
-test('auto: a.stat(\'chain\') asked first in a process: the plan, its module loaded by the stat\'s name', async () => {
+test('enhance: a.stat(\'chain\') asked first in a process: the plan, its module loaded by the stat\'s name', async () => {
 	let { execFileSync } = await import('node:child_process')
 	let script = `import audio from './audio.js'; globalThis.fetch = async () => { throw new TypeError('offline') }
 		let p = await audio.from([Float32Array.from({ length: 48000 }, (_, i) => 0.1 * Math.sin(i / 7))], { sampleRate: 48000 }).stat('chain')
@@ -778,8 +783,8 @@ test('auto: a.stat(\'chain\') asked first in a process: the plan, its module loa
 
 // the guard hears lena (a film's voice over its score) under white noise 10 dB down as music, all of it: the model would
 // leave the take as it came (SI-SDR 10.0 dB, as in; chain's own 17.5)
-;(HAS_DFN ? test : test.skip)('auto: a take the model passes as music keeps chain\'s own denoiser, the recipe saying so', NEURAL_RUN, async () => {
-	let { render } = await import('../fn/auto.js'), x = noisy(lena, 10)
+;(HAS_DFN ? test : test.skip)('enhance: a take the model passes as music keeps chain\'s own denoiser, the recipe saying so', NEURAL_RUN, async () => {
+	let { render } = await import('../fn/enhance.js'), x = noisy(lena, 10)
 	let r = await render([x], { sampleRate: SR, type: 'speech' }), c = await classical(() => render([x], { sampleRate: SR, type: 'speech' }))
 	let d = r.recipe.stages.find(s => s.name === 'denoise')
 	is(d.atom, '@audio/denoise-omlsa', 'OM-LSA in the recipe')
@@ -988,7 +993,7 @@ test('desqueak: a guitar\'s squeak taken down, the notes untouched; notes alone 
 // dereverb (fn/dereverb.js): a trained model by default, anvuew's room de-reverb through the optional
 // @audio/neural-separate, music passed by @audio/neural-denoise's guard; @audio/denoise-dereverb's kernel by
 // { method: 'wpe' } (above). The model's tests run once it is in the neural cache, so the suite never downloads. The
-// voice: VoiceBank's p232 (as auto's tests above), in the velvet-noise room the wpe tests use.
+// voice: VoiceBank's p232 (as enhance's tests above), in the velvet-noise room the wpe tests use.
 // ════════════════════════════════════════════════════════════════════════════
 
 const separate = await import('@audio/neural-separate').catch(() => null)

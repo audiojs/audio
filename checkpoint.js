@@ -97,10 +97,14 @@ export function onto({ sound, meta }, edits) {
   } catch (e) { b.dispose(); throw e }
 }
 
-/** The instance with its first `k` edits, its marks with it, as its source arrives */
+/** The instance with its first `k` edits, its marks with it, as its source arrives. By its edits, as its keys are
+ *  (keysOf): undo() takes a group for one step, so where the cut falls inside one, its first edits are put back */
 export function prefix(a, k) {
   let b = a.clone()
-  b.undo(b.edits.length - k)
+  while (b.edits.length > k) {
+    let cut = b.undo()
+    if (b.edits.length < k) b.run(...cut.slice(0, k - b.edits.length))
+  }
   return b
 }
 

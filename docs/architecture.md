@@ -15,7 +15,7 @@ See also: [Plugins](plugins.md)
 | `audio.js` | Full bundle — core + stats + cache + plan + all plugins. The default import. |
 | `deck.js` | Playback output — the deck (an AudioWorklet on the page's one AudioContext; Node: @audio/speaker), its main-thread transport, and the playback session over it (play, pause, seek, hand-off, the clock). Engine-free: the worker facade uses it as is. |
 | `fn/*.js` | Plugins — each file is one op, stat, or method. Self-contained, independently importable. |
-| `bin/cli.js` | CLI — arg parsing, plugin auto-discovery, batch/glob/macro/playback. |
+| `bin/cli.js` | CLI — arg parsing, plugin auto-discovery, batch/glob/edits file/playback. |
 
 ## Three import paths
 
@@ -202,7 +202,7 @@ pages) is held by one lock for the instance's life.
   (`open`, the file held while the sound is). Past `max` bytes the oldest written goes. Without a name, or in Node, in
   memory (the least lately used first). `audio.memo` takes one.
 
-The editor's own files (`repl/keep.js`: the files a person opens and the takes they record, bytes kept as given,
+The editor's own files (`app/keep.js`: the files a person opens and the takes they record, bytes kept as given,
 never evicted) are not sounds by key and stay its own, under its own lock (one editor writes at a time).
 
 ## Checkpoints

@@ -80,13 +80,15 @@ const PANE = {
 // What the library loads by name (audio.import): each registry plugin, and the optional packages its own ops load on
 // first use, its peer dependencies (deepfilter's @audio/neural-denoise, vocals' -separate)
 const { peerDependencies = {} } = JSON.parse(await readFile('package.json', 'utf8'))
-const named = [...new Set([...Object.values(audio.plugins), ...Object.keys(peerDependencies)])]
+// (and the meters auto's plan reads its gain stage by, chain's own, @audio/loudness: loaded by name with the first
+// enhance, fn/enhance.js; left out, a recipe's plan failed in the worker, "Failed to resolve module specifier")
+const named = [...new Set([...Object.values(audio.plugins), ...Object.keys(peerDependencies), '@audio/loudness'])]
 
 // The editor's engine worker: the library with every plugin and codec as a chunk that loads on first use.
 // Workers have no import maps, so no bare import is left for the browser to resolve.
 const ENGINE = {
-  entryPoints: { worker: 'repl/worker.js', jobs: 'repl/jobs.js' },
-  outdir: 'repl/dist',
+  entryPoints: { worker: 'app/worker.js', jobs: 'app/jobs.js' },
+  outdir: 'app/dist',
   chunkNames: 'chunks/[name]-[hash]',
   bundle: true,
   splitting: true,
@@ -120,11 +122,11 @@ const ENGINE = {
   legalComments: 'eof'
 }
 
-// The deck's worker (repl/voices.js): the library as playback needs it, which audio/worker's host takes for the
+// The deck's worker (app/voices.js): the library as playback needs it, which audio/worker's host takes for the
 // whole library it would otherwise load (its `import('./audio.js')`, here core with the ops voices.js imports)
 const VOICES = {
-  entryPoints: { voices: 'repl/voices.js' },
-  outdir: 'repl/dist',
+  entryPoints: { voices: 'app/voices.js' },
+  outdir: 'app/dist',
   chunkNames: 'voices/[name]-[hash]',
   bundle: true,
   splitting: true,
@@ -158,22 +160,22 @@ async function assets(watch) {
   // the editor's pictures: gl-waveform and gl-spectrogram, each one ES module with no dependencies, as published
   for (const name of ['gl-waveform', 'gl-spectrogram']) await copyFile(`node_modules/${name}/index.js`, `assets/${name}.js`)
 }
-// The repl's workers in repl/dist: the engine and its jobs thread, the deck's voices
+// The repl's workers in app/dist: the engine and its jobs thread, the deck's voices
 async function workers(watch) {
   // only serve clears: a test's build leaves the folder, as another session's suite may be serving it
-  if (watch) await rm('repl/dist', { recursive: true, force: true })
+  if (watch) await rm('app/dist', { recursive: true, force: true })
   await make(ENGINE, watch)
   await make(VOICES, watch)
-  for (const [from, name] of FETCHED) try { await copyFile(fileURLToPath(import.meta.resolve(from)), `repl/dist/chunks/${name}`) } catch {}
+  for (const [from, name] of FETCHED) try { await copyFile(fileURLToPath(import.meta.resolve(from)), `app/dist/chunks/${name}`) } catch {}
 }
 /** Every bundle made from the source as it is; watched, made again as it changes */
 export async function bundles(watch = false) { await assets(watch); await workers(watch) }
 
 // The repl's page as deployed: the modules and the stylesheet it names bundled and minified, each with what it
-// imports (what two of them share, a chunk; what one loads on first use, a chunk of its own), in repl/dist/page; the
+// imports (what two of them share, a chunk; what one loads on first use, a chunk of its own), in app/dist/page; the
 // page naming them, its comments gone. npm run serve and the tests run the modules as they are (tests patch their text):
 // only the deployed page loads these, and test/live.js the page as deployed
-const ROOT = fileURLToPath(new URL('.', import.meta.url)), PAGE = 'repl/dist/page'
+const ROOT = fileURLToPath(new URL('.', import.meta.url)), PAGE = 'app/dist/page'
 // a path a file names from its own place, named from the bundle's (a trailing slash kept)
 const moved = (file, path) => relative(PAGE, join(dirname(relative(ROOT, file)), path)) + (path.endsWith('/') ? '/' : '')
 // what a module fetches beside itself (new URL('./dist/worker.js', import.meta.url): a worker, a worklet, a theme), and
@@ -199,9 +201,9 @@ const given = html => [
 ]
 async function page(dir) {
   // the page without its comments and the modules it preloaded; what it names, in its order: the mark it waits on first
-  const file = 'repl/index.html', html = (await readFile(file, 'utf8')).replace(/[ \t]*<!--[\s\S]*?-->\n?/g, '').replace(/[ \t]*<link rel="modulepreload"[^>]*>\n/g, '')
+  const file = 'app/index.html', html = (await readFile(file, 'utf8')).replace(/[ \t]*<!--[\s\S]*?-->\n?/g, '').replace(/[ \t]*<link rel="modulepreload"[^>]*>\n/g, '')
   const paths = [...new Set(given(html))].sort((a, b) => html.indexOf(a) - html.indexOf(b))
-  const entries = paths.map(path => ({ path, in: join('repl', path), out: path.replace(/^.*\/|\.\w+$/g, '') }))
+  const entries = paths.map(path => ({ path, in: join('app', path), out: path.replace(/^.*\/|\.\w+$/g, '') }))
   const { metafile } = await build({
     entryPoints: entries.map(e => ({ in: e.in, out: e.out })),
     outdir: join(dir, PAGE),
@@ -217,11 +219,11 @@ async function page(dir) {
     plugins: [relocate]
   })
   // each output by the path the page writes it as (dist/page/…), and the modules it imports as it loads, every one
-  const { outputs } = metafile, at = out => relative(join(dir, 'repl'), resolve(out))
+  const { outputs } = metafile, at = out => relative(join(dir, 'app'), resolve(out))
   const of = e => Object.keys(outputs).find(out => outputs[out].entryPoint === e.in)
   const loads = (out, seen = new Set()) => { if (!seen.has(out)) { seen.add(out); for (const i of outputs[out].imports) if (i.kind === 'import-statement') loads(i.path, seen) } return seen }
   // the stylesheets a bundled one imports, which the page preloaded beside it
-  const inlined = new Set(Object.keys(outputs).filter(out => out.endsWith('.css')).flatMap(out => Object.keys(outputs[out].inputs)).map(i => relative('repl', i)))
+  const inlined = new Set(Object.keys(outputs).filter(out => out.endsWith('.css')).flatMap(out => Object.keys(outputs[out].inputs)).map(i => relative('app', i)))
   const modules = [...new Set(entries.filter(e => e.path.endsWith('.js')).flatMap(e => [...loads(of(e))]))].map(at)
   let out = html.replace(/[ \t]*<link rel="preload" href="([^"]+)" as="style">\n/g, (line, href) => inlined.has(href) ? '' : line)
   for (const e of entries) {

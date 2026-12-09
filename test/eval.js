@@ -76,7 +76,7 @@ const only = flag('only'), cases = CASES.filter(c => !only || c.id.includes(only
 const made = new Map(), readings = {}, out = { pass: 0, fail: 0, known: 0, skip: 0 }, lines = []
 const say = (kind, text) => { console.log(`${kind} - ${text}`); lines.push([kind, text]) }
 let cpu0 = process.cpuUsage(), names = new Set()
-// the model a case may load (one with neural-denoise in its needs, or auto(), which plans the model where the package is
+// the model a case may load (one with neural-denoise in its needs, or enhance(), which plans the model where the package is
 // installed), and whether it is in the neural cache (@audio/neural-runtime's: its URL's SHA-256 under the folder)
 const modelCached = async () => {
   if (!installed('@audio/neural-denoise')) return true
@@ -90,7 +90,7 @@ for (let c of cases) {
   names.add(c.id)
   let missing = (c.needs ?? []).filter(n => !installed(n))
   if (missing.length) { out.skip++; say('skip', `${c.id}: ${missing.join(', ')} not installed`); continue }
-  if (offline && (c.needs?.includes('@audio/neural-denoise') || c.do[0] === 'auto')) { out.skip++; say('skip', `${c.id}: offline, DeepFilterNet3 not in the neural cache`); continue }
+  if (offline && (c.needs?.includes('@audio/neural-denoise') || c.do[0] === 'enhance')) { out.skip++; say('skip', `${c.id}: offline, DeepFilterNet3 not in the neural cache`); continue }
   let key = JSON.stringify(c.sound)
   if (!made.has(key)) made.set(key, SOUNDS[c.sound[0]](c.sound[1]))
   let snd = await made.get(key), x = snd.x, fs = snd.fs, y, t0 = process.cpuUsage()

@@ -4,11 +4,12 @@
  * a.deslop()                        → what the track's own measurements ask for, then -14 LUFS under -1 dBTP
  * a.deslop({ intensity: 0.5 })      → the stages that shape the sound at half their depth
  * a.deslop({ target: 'podcast' })   → to another of normalize()'s loudness targets
- * await a.stat('slop')              → the measurements and the stages they plan, each with its reason; nothing changed
+ * await a.plan('deslop')            → the measurements and the stages they plan, each with its reason; nothing changed
+ *                                     (a.stat('slop'), its older name)
  *
- * Each stage is one of this library's own edits, planned from a measurement of the sound that reaches it, and none runs
- * without its evidence: `stat('slop')` gives `{ evidence, stages: [{ op, args, call, why }], code }`, `code` the chain as
- * calls to paste in deslop()'s place and change. In order:
+ * A recipe (plan.js): it lands as a group of its stages, each one of this library's own edits, planned from a measurement of the
+ * sound that reaches it, none without its evidence. Its plan is `{ evidence, stages: [{ op, args, call, why }], code }`,
+ * `code` the chain as calls to paste in deslop()'s place and change. In order:
  *
  *   declip      samples piled at full scale in runs (RUNS runs of three or more): a master pushed into its ceiling
  *   deconstruct the noise part of the top lowered, where 5 to 10 kHz reads as noise in nearly every frame. Each frame's
@@ -41,8 +42,7 @@
  * no tag and removes none. It cannot give back what a generator never made: a top lowered is not a top repaired.
  * Not yet judged by ear: the depths are a first hand's.
  */
-import audio, { emit } from '../core.js'
-import { prepared, playback } from '../plan.js'
+import audio from '../core.js'
 import { downmix, hann } from './dsp.js'
 import { LOUDNESS, ALIAS } from './specs.js'
 import { fft } from 'fourier-transform'
@@ -51,7 +51,6 @@ import './deconstruct.js'
 import './filter.js'
 import './normalize.js'
 
-const MADE = Symbol('deslop.made')
 // what finished music keeps, the reference set's 90th percentiles: each band's level over the 0.5 to 2 kHz band's, dB,
 // and the top's flatness
 export const KEPT = { pres: -1.5, high: -10.2, air: -17.0, flat: 0.22 }
@@ -113,14 +112,12 @@ export function measure(channels, sr) {
 
 const f1 = v => +v.toFixed(1)
 const through = async (x, sr, op, args) => audio.from(x, { sampleRate: sr })[op](...args).read()
-// a stage as its call reads
-const call = (op, args) => `.${op}(${args.map(a => typeof a === 'string' ? `'${a}'` : JSON.stringify(a).replace(/"(\w+)":/g, '$1: ').replace(/^{/, '{ ').replace(/}$/, ' }').replace(/,/g, ', ')).join(', ')})`
 
-/** The track through its stages, each planned from the sound reaching it → { channels, evidence, stages }.
- *  `say(name)`: each stage as it starts. */
+/** The track through its stages, each planned from the sound reaching it, run as its edit runs → { channels, evidence,
+ *  stages: [{ op, args, why }] }. `say(name)`: each stage as it starts. */
 export async function render(channels, { sampleRate: sr, intensity = 1, target = 'spotify' } = {}, say = () => {}) {
   let x = channels, stages = [], evidence = measure(x, sr), now = evidence
-  const run = async (op, args, why) => { say(op); x = await through(x, sr, op, args); now = measure(x, sr); stages.push({ op, args, call: call(op, args), why }) }
+  const run = async (op, args, why) => { say(op); x = await through(x, sr, op, args); now = measure(x, sr); stages.push({ op, args, why }) }
   if (now.runs >= RUNS) await run('declip', [], `${now.runs} runs of three samples or more at full scale, ${(100 * now.railed).toFixed(2)} % of the samples`)
   let noise = f1(HAZE.most * intensity * Math.min(1, Math.max(0, now.flat - HAZE.from) / (HAZE.full - HAZE.from)))
   if (-noise >= HAZE.least && now.high > THERE.top) await run('deconstruct', [0, noise, 0, { band: [HAZE.band, sr / 2] }],
@@ -135,22 +132,11 @@ export async function render(channels, { sampleRate: sr, intensity = 1, target =
   return { channels: x, evidence, stages }
 }
 
-const own = o => {
+/** The recipe's plan (audio.js registers it: this module loads on its first use, out of a page's bundle): what the track
+ *  carries and the stages it asks for. Made by running them, each planned from the sound the ones before it leave. */
+export async function plan(pcm, sampleRate, o, say) {
   let i = o.intensity ?? 1
   if (typeof i !== 'number' || !(i >= 0 && i <= 2)) throw new RangeError(`deslop: intensity is 0 to 2, not ${i}`)
-  return `${i}:${o.target ?? 'spotify'}`
-}
-const opts = o => ({ intensity: o.intensity ?? 1, target: o.target ?? 'spotify' })
-
-// the op and its stat as audio.js registers them: this module loads on their first use, out of a page's bundle
-export const prepare = prepared(MADE, own, async (pcm, sampleRate, o, a) => (await render(pcm, { sampleRate, ...opts(o) }, name => emit(a, 'doing', { op: 'deslop', stages: [name] }))).channels)
-export const process = playback('deslop', MADE)
-
-/** What a track carries and the stages it plans, nothing changed: a.stat('slop'). The plan is made by running it (each
- *  stage is planned from the sound the ones before it leave). */
-export async function plan(o = {}) {
-  own(o)
-  let { at, duration, ...rest } = o, pcm = await this.read(at != null || duration != null ? { at, duration } : undefined)
-  let { evidence, stages } = await render(pcm, { sampleRate: this.sampleRate, ...opts(rest) })
-  return { evidence, stages, code: stages.map(s => s.call).join('') }
+  let { evidence, stages } = await render(pcm, { sampleRate, intensity: i, target: o.target ?? 'spotify' }, name => say([name]))
+  return { evidence, stages }
 }

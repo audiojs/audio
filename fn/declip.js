@@ -3,7 +3,7 @@
  * sound and the mask alone (declipAsync), so they go out to threads (parallel.js) and come back to the samples the
  * kernel makes in turn, bit for bit. The edit's input is declipped so ahead of rendering, each channel at once, and
  * rendering takes it as it is (its range kept as any whole-render op keeps it); a render the preparation did not see
- * (another input) makes it in turn. auto() runs its declip stage through declipped() too.
+ * (another input) makes it in turn. enhance() runs its declip stage through declipped() too.
  */
 import audio, { ranged } from '../core.js'
 import { prepared } from '../plan.js'

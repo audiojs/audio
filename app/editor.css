@@ -1,0 +1,1387 @@
+/* The editor: the site's dot-grid paper around two of its black slabs, the script and the output, filling the window. */
+@import './skin.css';
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+/* The page is controls, not text: a press or a drag that misses selects none of it; what is there to read and copy
+   keeps its selection: fields, the code and its console, the agent's conversation, the checks' figures, the help */
+body { -webkit-user-select: none; user-select: none; }
+:is(input, textarea, [contenteditable], .cm-editor, .console, .chat-log, .check-table, .check-note, .help-list) { -webkit-user-select: text; user-select: text; }
+body { margin: 0; overflow: hidden; background: radial-gradient(circle, color-mix(in oklab, var(--color-ink) 14%, transparent) 1px, transparent 1px) 50% calc(var(--dot) / -2) / var(--dot) var(--dot), var(--color-paper); color: var(--color-ink); font: 400 14px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .4; }
+:focus { outline: none; }
+/* Scrollbars, every one alike and as the picture's (view.js paintBar, paintLift): a faint round thumb 4px thick, 2px off
+   the edge, on no track, there only while the pointer is over what scrolls; under the pointer 6px and brighter. Chrome
+   drops the ::-webkit-scrollbar look wherever scrollbar-width or scrollbar-color is set, so those are for Firefox
+   alone, which has no other */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: transparent transparent; } *:hover { scrollbar-color: var(--color-scroll) transparent; } }
+::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 4px; background: transparent padding-box; }
+:hover::-webkit-scrollbar-thumb { background-color: var(--color-scroll); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: color-mix(in oklab, var(--color-scroll), var(--color-screen-soft) 40%); }
+[hidden] { display: none !important; }
+/* Until the script takes the page over, its conditional and repeated parts stay out of sight and the rest takes no
+   clicks, never shown dead. Sprae drops each directive attribute as it takes that element, so any version of the
+   script that runs wakes the page; none depends on a line of it. */
+[\:if], [\:each], [\:hidden] { display: none !important; }
+.app[\:class] { pointer-events: none; }
+/* The page comes up once, whole. The paper and the slabs are there in the first paint, and what fills them — the menus,
+   the tabs, the script, the picture where the sound was left — waits out of sight until all of it is ready, then comes
+   up together, inside the frame it already has: nothing is laid out twice, so nothing jumps (editor.js drops data-boot
+   after the first frame). */
+.app[data-boot] > .bar > .menubar, .app[data-boot] > .panes > * { opacity: 0; }
+.app > .bar > .menubar, .app > .panes > * { transition: opacity var(--dur-short) var(--ease-out); }
+svg { flex: none; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar) minmax(0, 1fr); height: 100dvh; }
+/* The strip along the page's top while the engine works (run.js strip), as the site's tools draw their progress: a tick
+   each 6 px in the page's rule, filled from the left in its ink as far as the work has come, the cells a step crosses
+   filling one after another on the links' sine; busy with no figure, the ticks thickening in a wave along it, nothing
+   filled. Idle, nothing: the page's top is the paper over the bar, which a standing line would only rule off. Embedded,
+   the page draws its own (embed.js progress) */
+.progress { position: fixed; inset: 0 0 auto; z-index: var(--z-drag); display: flex; height: var(--space-xs); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--dur-short) var(--ease-out), visibility 0s linear var(--dur-short); }
+.progress[data-on] { opacity: 1; visibility: visible; transition: opacity var(--dur-short) var(--ease-out); }
+.progress i { position: relative; flex: 1; }
+.progress i::before, .progress i::after { content: ''; position: absolute; inset: 0 auto 0 0; transform-origin: left; }
+.progress i::before { width: 2px; background: var(--color-rule); }
+.progress i::after { width: 100%; background: var(--color-ink); scale: var(--f, 0) 1; transition: scale var(--dur-short) cubic-bezier(.37, 0, .63, 1) calc(var(--d, 0) * var(--dur-short)); }
+.progress[data-busy] i::after { scale: 0 1; transition: none; }
+.progress[data-busy] i::before { animation: ticking 1.8s cubic-bezier(.37, 0, .63, 1) calc((var(--p) / 2 - 1.5) * 1.8s) infinite; }
+@keyframes ticking { 0%, 100% { transform: none; } 50% { transform: scaleX(2); } }
+@media (prefers-reduced-motion: reduce) { .progress i::after { transition: none; } .progress[data-busy] i::before { animation: none; } }
+html.embed .progress { display: none; }
+/* (the Mac app's ground the screen's dark: its inks) */
+html.desktop .progress i::before { background: var(--color-screen-rule); }
+html.desktop .progress i::after { background: var(--color-screen-bright); }
+
+/* Bar: the mark, where to start, and the page's actions */
+.bar { display: flex; align-items: center; gap: 20px; padding-inline: calc(var(--gutter) + 6px); min-width: 0; }
+.wordmark { display: inline-flex; align-items: center; gap: 8px; color: var(--color-ink); text-decoration: none; font-family: var(--font-display); font-size: 21px; font-weight: 650; letter-spacing: -.05em; touch-action: pan-y; user-select: none; }
+.wordmark .logo { position: relative; width: 19px; aspect-ratio: 96 / 101; flex-shrink: 0; }
+.wordmark .logo svg { display: block; width: 100%; height: 100%; }
+/* The live mark, taller than its box: the wave swells past it */
+.wordmark .logo canvas { position: absolute; top: 50%; left: 0; width: 100%; height: 32px; translate: 0 -50%; pointer-events: none; }
+/* From page to page the wordmark carries on (logo/motion.js): the mark and the name glide to their place on the next
+   page, the mark turning, as the page fades across. They only move: the old one's picture goes, the new one stands whole,
+   so neither fades nor blends. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+.bar .wordmark .logo { view-transition-name: mark; }
+.bar .wordmark .name { view-transition-name: name; }
+::view-transition-group(mark), ::view-transition-group(name) { animation-duration: .4s; animation-timing-function: var(--ease-out); }
+::view-transition-old(mark), ::view-transition-old(name) { display: none; }
+::view-transition-new(mark), ::view-transition-new(name) { animation: none; }
+.bar-end { display: flex; align-items: center; gap: 4px; }
+/* The app menu: the page's acts, grouped as desktop apps group them */
+.menubar { display: flex; align-items: center; gap: 0; min-width: 0; overflow: hidden; }
+.menubar-item { min-height: 30px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--color-ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.menubar-item:hover, .menubar-item[aria-expanded="true"] { background: var(--color-hover); }
+.menubar-item:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+/* its menus float free, placed by menu.js; a row: a check, the words, the keys */
+.menu.menubar-list { position: fixed; inset: auto; width: max-content; min-width: 220px; max-width: min(440px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; position-area: none; position-try-fallbacks: none; }
+.menubar-list:focus { outline: none; }
+.menubar-list hr { margin: 5px 8px; border: 0; border-top: 1px solid var(--color-screen-rule); }
+.menubar-list > :is(.menu-group:first-child, .menu-more.up:first-child + .menu-group) { margin-top: 4px; }
+/* lit as the menu takes the pointer to be on it (menu.js aims), its focus, not under the pointer as such: a row crossed on
+   the way to a submenu stays dark */
+.menu-row { display: grid; grid-template-columns: 16px max-content minmax(0, 1fr); align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 0 10px 0 6px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-ink); text-align: left; font-size: 12.5px; }
+.menu-row:focus { outline: none; background: var(--color-menu-select); color: var(--color-menu-select-ink); }
+.menu-row[aria-disabled="true"] { color: var(--color-screen-muted); }
+.menu-row[aria-disabled="true"]:focus { background: var(--color-screen-hover); color: var(--color-screen-muted); }
+.menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-keys { justify-self: end; max-width: min(12em, 100%); overflow: hidden; margin-left: 12px; color: var(--color-screen-muted); font: 11px var(--font-mono); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.menu-keys.menu-hint { font: 11.5px var(--font-body); }
+.menu-about { grid-column: 2 / -1; margin: -5px 0 0; padding-bottom: 6px; color: var(--color-screen-muted); font-size: 11.5px; line-height: 1.35; }
+.menu-row:focus .menu-about { color: inherit; opacity: .75; }
+.menu-row:is([aria-checked="true"], [aria-pressed="true"]) .menu-check::before { content: '✓'; display: block; text-align: center; font-size: 12px; color: var(--color-screen-bright); }
+.menu-check svg { display: block; width: 15px; height: 15px; color: var(--color-screen-muted); }
+/* (a row checked that has an icon: the check in the icon's place, one mark in the column, as the sound's menu has the
+   sound shown) */
+.menu-row:is([aria-checked="true"], [aria-pressed="true"]) .menu-check:has(svg) svg { display: none; }
+/* lit, all of it in its selection's words, as VS Code's menus are */
+.menu-row:focus :is(.menu-keys, .menu-check svg), .menu-row:focus .menu-check::before { color: inherit; }
+.menu-row.has-sub .menu-keys::after { content: '›'; font: 14px var(--font-body); }
+.menu-row.has-sub[aria-expanded="true"] { background: var(--color-menu-select); color: var(--color-menu-select-ink); }
+/* a narrow window's submenus open in place, under their row */
+.menu.menubar-list.inline { position: static; width: auto; min-width: 0; max-width: none; max-height: none; margin: 2px 0 6px 14px; padding: 0 0 0 4px; overflow: visible; border-left: 1px solid var(--color-screen-rule); border-radius: 0; background: none; box-shadow: none; }
+.menu-row.has-sub:has(+ .inline) .menu-keys::after { content: '▾'; font-size: 13px; }
+.bar-end { margin-left: auto; }
+.bar-button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--color-ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.bar-button:hover:not(:disabled) { background: var(--color-hover); }
+.bar-button.primary { background: var(--color-ink); color: var(--color-paper); }
+.bar-button.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--color-ink) 77%, var(--color-paper)); }
+.icon-button { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; }
+.icon-button svg { width: 18px; height: 18px; }
+.bar .icon-button:hover:not(:disabled) { background: var(--color-hover); }
+
+/* Panes: a head over the picture (the open sounds) and over the panel (its buttons, at the tabs' right end: the code,
+   and the edits where the link asks for them), the picture, the panel docked beside it when one is open, part of the
+   slab, no line between, all one width so nothing moves as it turns from one to another, and the bar along the foot of
+   both. The panel's left edge drags its width (--panel, kept); the button that
+   opened it, again, closes it. Opening it, the picture keeps where it starts and its scale (view.js): it shows less of
+   the sound, never squeezed. */
+.panes { --panel: clamp(320px, 30vw, 440px); position: relative; display: grid; container: bar / inline-size; min-height: 0; margin: 0 var(--gutter) var(--gutter); border-radius: var(--radius-slab); background: linear-gradient(var(--color-screen), var(--color-screen-low)); color: var(--color-screen-soft); box-shadow: var(--shadow-panes); grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+.panes > .view-head { grid-area: 1 / 1; }
+.panes > .side-head { grid-area: 1 / 2; }
+.view-slab { grid-area: 2 / 1; }
+.panes[data-side="none"] > .view-slab { grid-column: 1 / -1; }
+.panes > .side-slab { grid-area: 2 / 2; width: var(--panel); max-width: 60vw; background: var(--color-side); }
+.panes[data-side="none"] > .side-slab { display: none; }
+.panes > .status { grid-area: 3 / 1 / 4 / -1; }
+/* the bar on the panes' own columns (a subgrid: the panes, as wide as the bar, are what its container queries measure,
+   `bar`, a container being no subgrid): the picture's side under the picture; the facts and Before under the panel.
+   Shut, the facts at the picture's end */
+.status { display: grid; grid-template-columns: subgrid; align-items: center; }
+.status-main { grid-area: 1 / 1; }
+.status-end { grid-area: 1 / 2; display: flex; align-items: center; justify-content: flex-end; min-width: 0; padding-right: 20px; }
+.panes[data-side="none"] > .status { grid-template-columns: minmax(0, 1fr) auto; }
+.panes[data-side="none"] .status-end { padding-right: 12px; }
+/* the panels' buttons over the panel */
+.side-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 38px; padding: 4px 8px 0 6px; border-top-right-radius: var(--radius-slab); background: var(--color-side); }
+/* its left edge: a rule in the slab's own rule colour, as the home page's slab rules off its parts, as far from the
+   panel's content as that is from the slab's edge (a panel's sides inset alike); a strip 7 px wide to drag for its width,
+   the rule brighter where pointed at */
+.panel-edge { position: absolute; z-index: 1; top: 0; bottom: 0; left: -4px; width: 7px; cursor: ew-resize; touch-action: none; }
+.panel-edge::before { content: ''; position: absolute; inset: 0 3px; background: var(--color-screen-rule); transition: background var(--dur-micro) var(--ease-out); }
+.panel-edge:is(:hover, :active)::before { background: var(--color-screen-muted); }
+
+.slab { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* The bar along the foot of the output and the panel, one with them, a status bar as an editor's: play and the time,
+   then what is happening; at its right what the output is */
+.status { --time-size: 40px; --line: calc(var(--time-size) * .3); min-width: 0; min-height: 60px; padding: 0 0 0 12px; }
+/* the picture's side of it: with the panel open, the facts under the panel, a container of its own, so the queries below
+   that hide what it shows measure the room beside the panel; closed, the bar's, the facts in it */
+.status-main { display: flex; flex: 1 1 0; align-items: center; gap: 6px; min-width: 0; }
+/* the time, what is said and what the sound is, on one baseline, under the middle the transport keeps: at the head of
+   each side of the bar stands a line of the time at its full size, as tall as the bar, with nothing in it (so its
+   middle is the bar's, and its baseline the full-size time's: --line or so under the middle), and each of them stands
+   on that line's baseline, whatever its face or its size: the time made smaller on a narrow bar, play and record going
+   down with its digits' middle (.3 of its size over the baseline); the small words, the length's baseline theirs, not
+   its middle. (The line takes no room: no width, and the gap after it taken back) */
+.status-main::before, .status-end::before { content: '\200b'; align-self: baseline; width: 0; font: 300 var(--time-size)/60px var(--font-display); }
+.status-main::before { margin-right: -6px; }
+.status :is(.clock, .message, .heard, .readout, .checked, .facts, .before) { position: relative; align-self: baseline; }
+/* (a row of them stands on its words' baseline: what is drawn in it, a mark or a switch, at their middle) */
+.status :is(.message, .checked, .facts) { align-items: baseline; }
+.status :is(.checked .mark, .facts .embed-view) { align-self: center; }
+.panes[data-side="open"] .status-main { container: picture / inline-size; }
+:is(.slab, .status) .icon-button { color: var(--color-screen-muted); }
+:is(.slab, .status) .icon-button:hover:not(:disabled), :is(.slab, .status) .icon-button[aria-pressed="true"] { color: var(--color-screen-bright); background: var(--color-screen-hover); }
+.text-button { min-height: 28px; padding: 0 10px; border: 1px solid var(--color-screen-rule); border-radius: 6px; background: transparent; color: var(--color-screen-soft); font-size: 12px; }
+.text-button:hover { color: var(--color-screen-bright); border-color: var(--color-screen-muted); }
+
+/* The panel: its recipes, its agent, its edits, its code or its export, a tab each in the bar */
+.stack, .script { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.script-editor { flex: 1; min-height: 0; }
+.console { max-height: 32%; overflow: auto; padding: 10px 20px 12px; border-top: 1px solid var(--color-screen-rule); font: 12px/1.6 var(--font-mono); }
+.console .line { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-screen-soft); }
+.console .line.value { color: var(--color-screen-bright); }
+.console .line.value::before { content: '→ '; color: var(--color-screen-muted); }
+.console .line.warn { color: var(--color-screen-accent); }
+.console .line.error { color: var(--color-screen-error); }
+/* Tabs: two or three views of one thing, one shown, as words: the one shown bright, the others dim (Luminar's Tools and
+   Edits); the panel's larger */
+.tabs { display: flex; flex: none; gap: 14px; }
+.tabs button { position: relative; min-height: 28px; padding: 0; border: 0; background: none; color: var(--color-tab-off-ink); font: 500 12px var(--font-body); }
+.tabs button:hover { color: var(--color-screen-soft); }
+.tabs button:is([aria-selected="true"], [aria-expanded="true"]) { color: var(--color-tab-ink); }
+/* an icon each: the panels' at the head's right (the code's brackets, the export's arrow down, the settings' faders) */
+.tabs.icons { gap: 4px; }
+.tabs.icons button { display: grid; place-items: center; width: 34px; min-height: 30px; border-radius: 7px; }
+.tabs.icons button:hover { background: var(--color-screen-hover); }
+.tabs.icons svg { width: 19px; height: 19px; }
+
+/* The palette, a notch over the picture, as an editor's: the words, what they act on, then the edits for what is
+   selected and every method by kind, its kind's icon beside it, the arrows' choice lit */
+.palette { position: fixed; inset: auto; translate: -50% 0; flex-direction: column; width: min(480px, calc(100vw - 32px)); max-height: min(520px, 70vh); margin: 0; padding: 6px; border: 0; border-radius: 12px; background: var(--color-menu); color: var(--color-screen-soft); box-shadow: var(--shadow-menu); }
+.palette:popover-open { display: flex; }
+.palette-search { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--color-screen-well); color: var(--color-screen-ink); font-size: 14px; }
+.palette-search::placeholder { color: var(--color-screen-muted); }
+.palette-search:focus-visible { outline: none; }
+.tool-target { flex: none; margin: 8px 10px 2px; overflow: hidden; color: var(--color-screen-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.palette-list { flex: 1; min-height: 0; overflow: hidden auto; }
+.palette-group { margin: 12px 10px 4px; color: var(--color-screen-muted); font-size: 12px; font-weight: 600; }
+.tool { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.tool[aria-selected="true"] { background: var(--color-menu-select); color: var(--color-menu-select-ink); }
+.tool svg { flex: none; width: 18px; height: 18px; color: var(--color-screen-muted); }
+.tool[aria-selected="true"] :is(svg, strong) { color: inherit; }
+.tool strong { flex: none; color: var(--color-screen-ink); font-size: 13.5px; font-weight: 500; }
+.tool span { flex: 1; min-width: 0; overflow: hidden; color: var(--color-screen-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.tool kbd, .add-step kbd { flex: none; color: var(--color-screen-muted); font: 11px var(--font-mono); }
+/* the arrows' choice: its words in its selection's, what they act on and its keys softer, as VS Code's quick pick's */
+.tool[aria-selected="true"] :is(span, kbd) { color: color-mix(in oklab, currentColor 70%, transparent); }
+.tool-none { margin: 16px 10px; color: var(--color-screen-muted); font-size: 12px; }
+
+/* The edits: a rack of cards, one per step of the chain, in order (as mel's modules): a fold, the step's name and, folded,
+   what it is set to. The one chosen unfolds to its settings, the output shown up to it, and the steps after it dim; so
+   does a step turned off. The one heard for what it takes out is ringed. */
+.steps { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 10px 8px; }
+/* rows as a layers panel's, close together, as wide as the panel: what they say is cut short, never widening them; a
+   row's own ground only where it is pointed at, chosen or open */
+.steps-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 0; list-style: none; }
+.step { position: relative; min-width: 0; border-radius: 6px; background: none; transition: background var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+/* dragged along the others, held under the pointer over them */
+.step.dragging { z-index: 1; transition: none; background: var(--color-menu); box-shadow: var(--shadow-lifted); }
+.step:hover { background: var(--color-screen-hover); }
+/* a group's steps, unfolded under its card, set in as an outline sets them */
+.step.grouped { margin-left: 16px; }
+/* under the steps a track shares with others (stack.js shared), who shares them: a caption over a rule */
+.step[data-shared]::after { content: attr(data-shared); display: block; margin: 2px 8px 5px; padding-bottom: 5px; border-bottom: 1px solid var(--color-screen-rule); color: var(--color-screen-muted); font: 10.5px var(--font-body); }
+/* picked with Shift, to be made a group (Mod-G) */
+.step.picked { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-screen-accent) 55%, transparent); }
+.step.open { background: var(--color-list-select); }
+.step-group .step-toggle[aria-expanded="true"] .step-icon { color: var(--color-screen-accent); }
+.step.chosen { background: var(--color-list-select); }
+.step.delta { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-screen-accent) 70%, transparent); }
+/* bypassed, its card dimmed, its settings, open, still in reach; after the card chosen, the steps the output leaves out */
+.step.off .step-toggle, .step.rolled { opacity: .42; }
+/* skipped as it threw (stack.js failure): its name and values in the problem's red */
+.step.failed :is(.step-name, .step-args, .step-icon) { color: var(--color-screen-error); }
+.step-head { position: relative; display: flex; align-items: center; min-height: 28px; }
+.step-toggle { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 28px; padding: 0 8px; border: 0; background: none; text-align: left; }
+/* its chevron, small, before its icon: turned down while it is open (a step's settings shown, a group unfolded); the
+   sound the chain starts from opens to nothing, its place kept */
+.step-chevron { flex: none; width: 10px; height: 10px; margin-right: -4px; color: var(--color-screen-muted); transition: rotate var(--dur-micro) var(--ease-out); }
+.step.open .step-chevron, .step-group .step-toggle[aria-expanded="true"] .step-chevron { rotate: 90deg; }
+.step-toggle:hover .step-chevron { color: var(--color-screen-soft); }
+.step.sound .step-chevron { visibility: hidden; }
+/* its icon, its kind's (ops.js), as the palette shows it */
+.step-icon { flex: none; width: 14px; height: 14px; color: var(--color-screen-muted); }
+.step.chosen .step-icon, .step-toggle:hover .step-icon { color: var(--color-screen-accent); }
+.step-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-screen-ink); font: 500 12.5px var(--font-body); letter-spacing: -.005em; }
+.step.chosen .step-name, .step-toggle:hover .step-name { color: var(--color-screen-bright); }
+/* what it is set to, as far as the card's edge */
+.step-args { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; color: var(--color-screen-muted); font: 10.5px var(--font-mono); font-variant-numeric: tabular-nums; }
+/* open, its settings say what it is set to */
+.step.open .step-args { visibility: hidden; }
+/* its two acts, its switch and ×, over the card's right end where the pointer is (and while it is off, to turn it on),
+   what it is set to fading out under them */
+.step-acts { position: absolute; top: 50%; right: 6px; display: flex; gap: 2px; translate: 0 -50%; opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); }
+.step-head:hover .step-acts, .step-acts:focus-within, .step.off .step-acts { opacity: 1; }
+.step-head:hover .step-args, .step.off .step-args { mask-image: linear-gradient(to left, transparent 58px, #000 86px); }
+.step-acts .icon-button { width: 22px; height: 22px; border-radius: 5px; }
+/* a group named anew, where its name was */
+.step-rename { flex: 1; min-width: 0; height: 20px; margin: 0; padding: 0 4px; border: 1px solid var(--color-screen-accent); border-radius: 4px; background: var(--color-screen-well); color: var(--color-screen-bright); font: 500 12.5px var(--font-body); }
+.step-acts .icon-button svg { width: 13px; height: 13px; }
+/* open, what it takes out: heard and drawn */
+.params .step-delta { justify-self: start; min-height: 24px; padding: 0 9px; border: 1px solid var(--color-screen-rule); border-radius: 6px; background: none; color: var(--color-screen-muted); font: 11.5px var(--font-body); }
+.params .step-delta:hover { color: var(--color-screen-bright); border-color: var(--color-screen-muted); }
+.params .step-delta[aria-pressed="true"] { border-color: color-mix(in oklch, var(--color-screen-accent) 70%, transparent); color: var(--color-screen-accent); }
+/* the settings few touch, folded after those that matter under a button of their own: how many, and open or not */
+.params .step-more { display: flex; align-items: center; justify-self: start; gap: 4px; min-height: 22px; margin-left: -3px; padding: 0; border: 0; background: none; color: var(--color-screen-muted); font: 11.5px var(--font-body); }
+.params .step-more:hover { color: var(--color-screen-bright); }
+.params .step-more:focus-visible { outline: 1px solid var(--color-screen-accent); outline-offset: 2px; border-radius: 4px; }
+.params .step-more svg { width: 13px; height: 13px; transition: rotate var(--dur-micro) var(--ease-out); }
+.params .step-more[aria-expanded="true"] svg { rotate: 90deg; }
+.params .step-more span { color: var(--color-screen-muted); font: 10.5px var(--font-mono); }
+.step-toggle:focus-visible { outline: 1px solid var(--color-screen-accent); outline-offset: -1px; border-radius: 8px; }
+/* none yet; and the button that takes them all away, at the foot */
+/* at the edits' foot, the palette: another step */
+.add-step { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; min-height: 28px; margin: 4px 0 0; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-muted); font-size: 12.5px; }
+.add-step:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.add-step svg { width: 14px; height: 14px; }
+.add-step > span { flex: 1; text-align: left; }
+.panel-button { flex: none; min-height: 36px; margin: 4px 10px 12px; border: 0; border-radius: 10px; background: var(--color-quiet); color: var(--color-screen-muted); font-size: 13px; }
+.panel-button:hover:not(:disabled) { background: var(--color-quiet-hover); color: var(--color-screen-bright); }
+/* its settings: a name and a value, the slider across under them */
+.params { display: grid; gap: 6px; padding: 2px 10px 10px 30px; color: var(--color-screen-soft); }
+.params.none { color: var(--color-screen-muted); font-size: 11px; }
+.param { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.param label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-screen-muted); font: 11px var(--font-mono); }
+.param output { text-align: right; color: var(--color-screen-ink); font: 11px var(--font-mono); font-variant-numeric: tabular-nums; }
+.param output.unset { color: var(--color-screen-muted); }
+.param input, .param .choices { grid-column: 1 / -1; }
+.param.choice .choices { padding-block: 2px; }
+/* a setting's line, what it is in a few words, under its control in the soft ink */
+.param-line { grid-column: 1 / -1; margin: 0; color: var(--color-screen-muted); font-size: 11px; line-height: 1.35; }
+.param input[type="range"] { width: 100%; height: 18px; margin: 0; background: none; -webkit-appearance: none; appearance: none; }
+.param input[type="range"]::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: var(--color-scroll); }
+.param input[type="range"]::-moz-range-track { height: 2px; border-radius: 1px; background: var(--color-scroll); }
+.param input[type="range"]::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--color-screen-bright); -webkit-appearance: none; }
+.param input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--color-screen-bright); }
+/* A switch: its choices as keys joined in one bezel, the one on pressed in, as VS Code's radio buttons are: the bezel a
+   ring and the seams between the keys, each key's ground over the screen, so a see-through one shows the screen */
+.choices { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; padding: 1px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--key-bezel), 0 1px 0 var(--key-light); }
+.choices button { min-height: 22px; padding: 0 7px; border: 0; white-space: nowrap; border-radius: 0; background: linear-gradient(var(--key-face), var(--key-face)), var(--color-screen); box-shadow: inset 0 1px 0 var(--key-light), inset -1px 0 var(--key-bezel); color: var(--color-screen-soft); font: 11px var(--font-mono); }
+.choices button:first-child { border-radius: 6px 0 0 6px; }
+.choices button:last-child { border-radius: 0 6px 6px 0; box-shadow: inset 0 1px 0 var(--key-light); }
+.choices button:only-child { border-radius: 6px; }
+.choices button:hover { color: var(--color-screen-bright); }
+.choices button[aria-pressed="true"] { background: linear-gradient(var(--key-pressed), var(--key-pressed)), var(--color-screen); box-shadow: inset 0 1px 3px var(--key-shadow); color: var(--key-pressed-ink); }
+
+/* Output */
+/* Above the picture: the open sounds on the left, a tab each, the one shown raised; how it shows on the right */
+.view-head { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 0 0 8px; border-top-left-radius: var(--radius-slab); background: var(--color-tabs); }
+.files { display: flex; flex: 1; align-items: center; gap: 2px; min-width: 0; }
+/* the tabs past the head's width scroll, no scrollbar, as VS Code's: the wheel or a swipe across (scrollTabs), a side
+   with more past it fading out to it (editor.js tabEdges: data-more) */
+.files-list { --fade: 24px; display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+.files-list::-webkit-scrollbar { display: none; }
+.files-list[data-more="start"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade)); mask-image: linear-gradient(to right, transparent, #000 var(--fade)); }
+.files-list[data-more="end"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade)); mask-image: linear-gradient(to left, transparent, #000 var(--fade)); }
+.files-list[data-more="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+.file { display: flex; flex: none; align-items: center; max-width: 220px; height: 28px; padding: 0 3px 0 10px; border-radius: 7px; color: var(--color-tab-off-ink); }
+.file:hover { background: var(--color-screen-hover); color: var(--color-screen-soft); }
+/* dragged along, held under the pointer, the others stepping aside */
+/* a neighbour giving way to a tab dragged slides aside at once, as quickly as a finger moves */
+.file { position: relative; transition: transform var(--dur-micro) var(--ease-out); }
+.file.dragging { z-index: 1; transition: none; background: var(--color-tab); box-shadow: var(--shadow-lifted); }
+.file.current { background: var(--color-tab); color: var(--color-tab-ink); }
+.file [role="tab"] { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: 12px var(--font-mono); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The name, and after it, past a thin rule, what its sound is, in the quiet ink (.head-kind): the word whole where it
+   fits after the name, else on a line of its own under it, out of sight, so the name keeps all the room it had and the
+   tab its height */
+.file-name { display: flex; flex: 1; flex-wrap: wrap; align-items: center; min-width: 0; height: 100%; overflow: hidden; }
+.file-name > [role="tab"] { flex: 0 1 auto; }
+.file .head-kind { margin-left: 8px; color: var(--color-screen-muted); font-size: 12px; }
+/* A name written anew in place (a tab's, a track's): its text where the name's was, in its font and colour, no box
+   round it, as wide as what is written (fitField); the caret and the selection say it is being written */
+.file-field { flex: none; min-width: 2ch; max-width: 100%; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; caret-color: var(--color-screen-bright); font: inherit; }
+.file-field { height: 100%; font: 12px var(--font-mono); }
+.file-close { display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin-left: 4px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--color-screen-muted); opacity: 0; }
+.file:hover .file-close, .file.current .file-close, .file-close:focus-visible { opacity: 1; }
+.file-close:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.file-close svg { width: 12px; height: 12px; }
+/* What a tab's sound is doing, in its close button's place till that is pointed at, as an editor marks a file unsaved:
+   a quarter of a ring turning while it is on its way, a dot once it is made with the tab not shown, till it is */
+.file-mark { display: none; color: var(--color-screen-accent); }
+.file[data-mark] .file-close { opacity: 1; }
+.file[data-mark]:not(:hover) .file-close:not(:focus-visible) > svg { display: none; }
+.file[data-mark]:not(:hover) .file-close:not(:focus-visible) .file-mark { display: block; }
+/* its speaker before its name while it plays, a browser tab's: lit as it sounds, crossed out and plain muted */
+.file-sound { display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin: 0 4px 0 -5px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--color-screen-accent); }
+.file-sound[aria-pressed="true"] { color: var(--color-screen-muted); }
+.file-sound:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.file-sound:focus-visible { outline: 1px solid var(--color-screen-accent); outline-offset: 1px; }
+.file-sound svg { width: 13px; height: 13px; }
+.file[data-mark="working"] .file-mark { width: 10px; height: 10px; border: 1.5px solid var(--color-screen-rule); border-top-color: var(--color-screen-accent); border-radius: 50%; animation: spin .8s linear infinite; }
+.file[data-mark="ready"] .file-mark { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+@media (prefers-reduced-motion: reduce) { .file[data-mark="working"] .file-mark { animation: none; border-color: var(--color-screen-accent); opacity: .7; } }
+.slab .file-new { width: 26px; height: 26px; }
+.file-new svg { width: 15px; height: 15px; }
+/* what the picture shows when it is not the output: what a step takes out, or the chain up to a step; a press on it
+   shows the whole chain again */
+.viewing { position: absolute; top: 6px; left: 6px; z-index: 2; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 12px); margin: 0; padding: 3px 3px 3px 9px; border-radius: 6px; background: color-mix(in oklch, var(--color-screen) 88%, transparent); box-shadow: inset 0 0 0 1px var(--color-screen-rule); color: var(--color-screen-soft); font-size: 11.5px; white-space: nowrap; pointer-events: none; }
+.viewing span { overflow: hidden; text-overflow: ellipsis; }
+.viewing button { flex: none; min-height: 20px; padding: 0 8px; border: 0; border-radius: 4px; background: color-mix(in oklch, var(--color-screen-accent) 18%, transparent); color: var(--color-screen-accent); font: inherit; pointer-events: auto; }
+.viewing button:hover { background: color-mix(in oklch, var(--color-screen-accent) 30%, transparent); }
+.view { position: relative; flex: 1; min-height: 0; margin: 0 0 0 8px; }
+.plot { position: absolute; inset: 0; touch-action: none; cursor: text; }
+/* embedded, the wheel up and down the page's (?ui= wheel across, as it comes): a finger moved up or down scrolls the
+   page too, one moved across is the picture's */
+html.embed[data-wheel="across"] .plot { touch-action: pan-y; }
+.plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* The playhead as it moves (view.js glide): its line down the lanes, its tick and time on the time row, a layer the
+   compositor moves, within the lanes' width */
+.plot .playhead { position: absolute; top: 0; left: 0; height: 100%; overflow: hidden; pointer-events: none; }
+.plot .playhead .head { position: absolute; top: 0; left: 0; height: 100%; will-change: transform; }
+.plot .playhead i { position: absolute; left: 0; width: 1px; background: var(--color-screen-bright); }
+.plot .playhead i.other { background: var(--color-screen-soft); }
+.plot .playhead .when { position: absolute; padding: 0 3px; background: var(--color-screen); color: var(--color-screen-bright); white-space: pre; }
+/* the pictures end --end px from the right (view.js sets it: before the labels, or before the meters, nothing behind
+   them), square above the time row: clipped, a rectangle the compositor cuts for nothing, where a mask costs a pass of
+   its own over each window-wide layer. They are on a reel drawn past the view's end, which the compositor moves as the
+   view scrolls (view.js roll), under a cut that stays and holds it: what is past the view's end is no overflow of the
+   page's to scroll to (a focus or a reveal scrolled the picture half off its pane) */
+.plot { --end: 52px; }
+.plot .reel-cut { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 var(--end) 0 0); pointer-events: none; }
+.plot .reel { position: absolute; top: 0; left: 0; height: 100%; will-change: transform; }
+/* the lanes' pictures end at the time row (--foot from the plot's foot, view.js): with more bands than the picture
+   holds (data-deep), one scrolled past it cut there, the time row's top 2 px left to the marks a guide draws on it
+   (view.js paintGuide: a range's bar). Only then: a clip on each window-wide layer is a pass of its own for the
+   compositor */
+.plot[data-deep] .reel > canvas:not(.row) { clip-path: inset(0 0 calc(var(--foot, 22px) - 2px) 0); }
+/* How brightly the sound is drawn is the layer's own (view.js, light): none before any of it is here, dim while it is
+   the file arriving, full once it is the output; what is drawn over it comes with it. It only ever fades between them,
+   so a sound never blinks, and empty lanes never wait for one. */
+.plot canvas { opacity: 0; transition: opacity var(--dur-short) var(--ease-out); }
+.dropping .view::after { content: ''; position: absolute; inset: -4px 8px 0 -4px; border: 1px dashed var(--color-screen-muted); border-radius: 10px; pointer-events: none; }
+/* a file held over the tabs: it opens in a tab of its own, where the new tab's button is */
+.dropping-tab .files { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--color-screen-muted); }
+.dropping-tab .file-new { background: var(--color-screen-hover); color: var(--color-screen-accent); }
+
+/* a tab with no sound: a word in its empty track (view.js blank: a lane as tall as a sound's, TRACK px), of what goes
+   there, faint, as an empty editor's placeholder is; nothing to press, the picture's own keys and drop at work under it */
+
+
+/* The bar's parts */
+/* Play, record and loop, side by side as on a deck, one round button each */
+.record, .play, .busy { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--color-screen-bright); }
+.record, .busy { width: 36px; height: 36px; }
+.record:hover { background: var(--color-screen-hover); }
+/* the loop by the length, a mode of what plays, a small round key on its line */
+/* a toggle as Before is: on, a quiet lit ground behind it, its ink bright (.icon-button pressed, above); off, none, its
+   ink the bar's soft; no accent for either */
+.status .loop { flex: none; position: relative; top: calc(var(--line) - 4.5px); width: 24px; height: 24px; margin-left: -4px; border-radius: 6px; color: var(--color-screen-soft); }
+.status .loop svg { width: 16px; height: 16px; }
+.status .loop:hover:not(:disabled) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+/* before the edits, a key at the bar's right end: lit while the sound before them is heard */
+.status .before { flex: none; min-height: 22px; margin-left: 12px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--color-quiet); color: var(--color-screen-muted); font: 11px var(--font-mono); }
+.status .before:hover:not(:disabled) { background: var(--color-quiet-hover); color: var(--color-screen-ink); }
+.status .before[aria-pressed="true"]:not(:disabled) { background: var(--color-screen-accent); color: var(--color-screen); }
+.status .before:disabled { opacity: .4; }
+/* the spec checked against, its verdict by its name, before Before: Check alone, faint, with none; its rules pointed at,
+   a table over it, its verdict an icon (an SVG, not a font's ✓, which no mono face here draws well) */
+.checked { display: flex; flex: none; align-items: center; gap: 3px; margin-left: 12px; padding: 0 3px; border: 0; border-radius: 4px; background: none; color: var(--color-screen-muted); font: 11px/16px var(--font-mono); white-space: nowrap; }
+.checked:disabled { opacity: .4; }
+.checked:hover:not(:disabled), .checked:focus-visible { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.checked.pass, .checked.fail { color: var(--color-screen-muted); }
+.checked .mark { width: 11px; height: 11px; }
+.checked.pass .mark { color: var(--color-screen-bright); }
+.checked.fail .mark { color: var(--color-screen-error); }
+.checked.stale { opacity: .6; }
+.checks .levels-head { display: flex; justify-content: space-between; gap: 16px; }
+.checks .verdict { color: var(--popoff-muted); font-weight: 400; }
+.checks .verdict.fail { color: var(--color-screen-error); }
+.checks .check-note { max-width: 40ch; margin: 6px 0 0; color: var(--popoff-muted); white-space: normal; }
+/* its rules: a rule a row, a line between, the names soft, the verdict an icon, the value bright, the limit muted */
+.check-rules { margin-top: 2px; }
+.check-rules thead th { padding: 0 10px 2px 0; color: var(--popoff-muted); font: 10.5px/15px var(--font-body); text-align: left; }
+.check-rules thead th[colspan] { padding-left: 0; }
+.check-rules tbody tr { border-top: 1px solid var(--color-screen-rule); }
+.check-rules tbody :is(th, td) { padding-block: 3px; }
+.levels-table.check-rules td { padding-left: 0; padding-right: 10px; text-align: left; }
+.check-rules .verdict-icon { width: 11px; padding-right: 5px !important; }
+.check-rules .verdict-icon svg { display: block; width: 11px; height: 11px; color: var(--popoff-muted); }
+.check-rules .pass .verdict-icon svg { color: var(--popoff-ink); }
+.check-rules .fail .verdict-icon svg, .check-rules .fail td:not(.limit) { color: var(--color-screen-error); }
+.levels-table.check-rules td.limit { padding-right: 0; color: var(--popoff-muted); }
+/* the bar folded where it is narrow: an i by the export, what has no room in the bar in a list under it */
+.status .status-more { display: none; flex: none; position: relative; top: calc(var(--line) - 4.5px); width: 24px; height: 24px; margin-left: 6px; border-radius: 6px; }
+.status .status-more svg { width: 16px; height: 16px; }
+.status-fold { width: auto; min-width: 220px; padding: 8px 12px; background: var(--popoff-bg); }
+.status-fold .levels-table th { padding-right: 16px; }
+.status-fold .levels-table td { padding-block: 2px; text-align: left; }
+/* the export, last at the bar's right end: a dropdown over it */
+.status .download { flex: none; position: relative; top: calc(var(--line) - 4.5px); width: 24px; height: 24px; margin-left: 4px; border-radius: 6px; }
+.status .download svg { width: 16px; height: 16px; }
+.record-icon { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--color-screen-error); opacity: .8; }
+.record:hover .record-icon { opacity: 1; }
+/* Recording, a square to stop it, steady; armed, the microphone still opening, it blinks, as a deck's record key does */
+.record.on .record-icon { border-radius: 2px; opacity: 1; }
+/* what it would do, pointed at with Alt or Shift held, inside the dot, grown to hold it: a fork, a take; a plus, a new
+   track */
+.record { position: relative; }
+.record-how { position: absolute; top: 50%; left: 50%; display: none; width: 10px; height: 10px; translate: -50% -50%; color: var(--color-screen); }
+.record:hover:is(.forking, .adding) .record-how { display: block; }
+.record:hover:is(.forking, .adding) .record-icon { width: 17px; height: 17px; opacity: 1; }
+.record.forking .how-track, .record.adding .how-take { display: none; }
+.record.armed .record-icon { animation: armed .5s steps(1) infinite; }
+@keyframes armed { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .record.armed .record-icon { animation: none; opacity: .5; } }
+.play:hover:not(:disabled), .busy:hover { background: var(--color-screen-hover); }
+/* How far through the sound it plays: a ring round Play, its share of the whole from the top, clockwise, there while it
+   plays */
+.play, .busy { position: relative; }
+.play::before, .busy::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: conic-gradient(var(--color-screen-accent) calc(var(--played) * 360deg), var(--color-screen-rule) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); opacity: 0; transition: opacity var(--dur-short) var(--ease-out); pointer-events: none; }
+.play.rolling::before { opacity: 1; }
+/* In its place while the engine works: the same ring, how far what is on its way has come, or a quarter of it turning
+   where nothing says; a square in it, to stop */
+.busy::before { --played: var(--arrived); opacity: 1; }
+.busy.turning::before { --played: .25; animation: turning 1s linear infinite; }
+@keyframes turning { to { rotate: 1turn; } }
+.stop-icon { display: block; width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+/* Record, and while the engine works the ring stopping it in its place: one slot, the one there fading in for the
+   other, so nothing beside it moves */
+.deck-slot { display: grid; place-items: center; }
+.deck-slot > * { grid-area: 1 / 1; transition: opacity var(--dur-micro) var(--ease-out); }
+.deck-slot > [inert] { opacity: 0; }
+/* Play dragged: the shuttle's line over it, −2× to 4×, 40 px each 1× (--span, editor.js), the speed marked; the pointer
+   hidden */
+.speed-axis { position: fixed; z-index: 20; width: calc(var(--span) + 28px); height: 34px; translate: 0 calc(-100% - 10px); border-radius: 8px; background: var(--color-tip); box-shadow: var(--shadow-menu); pointer-events: none; }
+.speed-tick { position: absolute; bottom: 6px; left: calc(14px + var(--at) * var(--span)); translate: -50% 0; color: var(--color-screen-muted); font: 10px var(--font-mono); }
+.speed-tick::before { content: ''; position: absolute; top: -8px; left: 50%; width: 1px; height: 5px; background: var(--color-screen-rule); }
+.speed-mark { position: absolute; top: 4px; left: calc(14px + var(--at) * var(--span)); translate: -50% 0; min-width: 5ch; padding: 0 4px; text-align: center; border-radius: 4px; background: var(--color-screen-accent); color: var(--color-screen); font: 10px var(--font-mono); }
+.shuttling, .shuttling * { cursor: none !important; }
+/* the clock's time: dragged across, the caret moves from where it stands (play.js timePress): under the pointer and
+   pressed, the scrub's arrows, what a drag across it does; gone, the pointer locked, once the drag has gone SCRUB px */
+.clock .time { cursor: pointer; touch-action: pan-y; }
+.clock .time[data-held] { cursor: ew-resize; }
+.timing, .timing * { cursor: ew-resize !important; }
+.play-icon { display: block; width: 0; height: 0; margin-left: 2px; border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-left: 11px solid currentColor; }
+.play-icon.paused { width: 11px; height: 14px; margin-left: 0; border: 0; border-inline: 3px solid currentColor; }
+/* a take's stop, where Play is it (config.js PLAY_STOPS): a square, a stop sign */
+.play-icon.stop { width: 12px; height: 12px; margin-left: 0; border: 0; border-radius: 2px; background: currentColor; }
+/* The time as on the home page, large light digits, one time always, the caret's or the playhead's; after it, how long
+   all that is selected is, white between dim bars, as a length is marked, on its baseline. It keeps its width, the
+   length's room kept while there is none, as the levels' at the right: nothing moves as a selection is made, dragged,
+   played or heard, the message between them the one that gives way */
+.status-main > *, .facts { flex: none; }
+.clock { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 0 6px; }
+.time { color: var(--color-screen-ink); font: 300 var(--time-size)/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.length { min-width: 4.6em; color: var(--color-screen-bright); font: 300 calc(var(--time-size) * .5)/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* none (a take's first moment): its room kept, what is said never in its place */
+.length:empty { visibility: hidden; }
+.time, .length { cursor: pointer; }
+.length.whole { color: var(--color-screen-soft); }
+/* its bars at half strength, the length's own ink, as the chain's thin bars are */
+.length::before, .length::after { content: '|'; opacity: .55; }
+.message, .facts, .readout, .heard { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; white-space: nowrap; font: 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.message, .heard { overflow: hidden; text-overflow: ellipsis; }
+/* what is happening, one line after the time: a note, a problem in red, the engine's work; the room that is left, whole
+   or none: what the sound is is never cut short, it goes whole as the bar narrows (below) */
+.message { flex: 1 1 0; justify-content: flex-start; margin-left: 6px; color: var(--color-screen-soft); }
+/* said, it stands where the level is, the level giving it the room */
+.status-main:has(.message-words:not(:empty)) :is(.readout, .heard) { display: none; }
+/* the words cut short before the figure after them (how far, how long) is: it stands apart by its room and its tone */
+.message-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* while the engine works: a quarter of a ring turning before its words, still where motion is asked to be less */
+@keyframes spin { to { rotate: 1turn; } }
+.message-figure { flex: none; color: var(--color-screen-muted); }
+.message-figure:empty { display: none; }
+.message.problem { color: var(--color-screen-error); }
+/* what the sound is, each a button: its rate resamples it, its channels mix it */
+.fact { flex: none; margin: 0 -3px; padding: 0 3px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; }
+.fact:hover, .fact:focus-visible { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+/* after the level, as far from it as from each other: one row of figures */
+.facts { margin-left: auto; padding-left: 7px; color: var(--color-screen-muted); }
+/* the level, one measure, a press from the others: its value alone, the menu and the tip saying which (room for the
+   longest, −10.0dBFS, −16.0LUFS); at the bar's end by the facts, with a message before it or none (embedded) */
+.readout { display: flex; align-items: center; justify-content: flex-start; min-width: 9ch; margin-left: 4px; padding: 0 3px; border: 0; border-radius: 4px; background: none; color: var(--color-screen-muted); font: 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; cursor: pointer; }
+.readout:hover:not(:disabled), .heard:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.readout:disabled { cursor: default; }
+/* pointed at, every level: a table as a tooltip is drawn (popoff), the names soft, the values bright, where the peak is
+   and what a figure is of softer after them; over it, what they are of, where that is not the sound shown */
+.levels { position: fixed; inset: auto; margin: 0; padding: 6px 10px 7px; border: 0; border-radius: 6px; background: var(--popoff-bg); color: var(--popoff-soft); font: var(--popoff-font); filter: var(--popoff-shadow); }
+.levels-head { margin: 0 0 3px; color: var(--popoff-ink); font-weight: 500; }
+.levels-table { border-collapse: collapse; font: 11px/17px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.levels-table th { padding: 0 12px 0 0; color: var(--popoff-soft); font: 11.5px/17px var(--font-body); text-align: left; }
+.levels-table td { padding: 0; color: var(--popoff-ink); text-align: right; }
+.levels-table td + td { padding-left: 10px; color: var(--popoff-muted); text-align: left; }
+/* facts, a name and its value, then what it means: each after its name, left as text reads */
+.levels-table.facts-table td { text-align: left; }
+/* a time in it pressed, the caret there: a link's underline, dotted */
+.levels-table .at { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted var(--popoff-muted); text-underline-offset: 3px; cursor: pointer; }
+.levels-table .at:hover, .levels-table .at:focus-visible { color: var(--popoff-ink); text-decoration-color: currentColor; }
+.levels-table .at:disabled { color: var(--popoff-muted); text-decoration: none; cursor: default; }
+/* undo and redo after the length, a pair of keys, their arrows standing on the length's baseline as its digits do (an
+   arrow's foot, its stroke's round end, 7 px under the key's middle; the digits' baseline 1.5 px under --line) */
+.status .history { position: relative; top: calc(var(--line) - 4.5px); display: flex; gap: 1px; }
+.status .history .icon-button { width: 28px; height: 28px; min-height: 28px; border-radius: 6px; color: var(--color-screen-soft); }
+.status .history .icon-button svg { width: 17px; height: 17px; }
+.status .history .icon-button:hover:not([aria-disabled="true"]):not(:disabled) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+/* (none of it while there is no history at all; once there is, both in their places, the one that cannot act dimmed, so
+   neither moves under the pointer and a press repeated on one never lands on the other: index.html) */
+.history[hidden] { display: none; }
+.history > .icon-button[aria-disabled="true"] { opacity: .35; cursor: default; }
+/* how the picture shows, a pair of keys after the levels, the one shown a press from its dropdown; with no sound,
+   dimmed as undo is, in sight where it will be */
+.heard { display: flex; gap: 10px; flex: 0 1 auto; margin-left: 6px; padding: 0 3px; border: 0; border-radius: 4px; background: none; color: var(--color-screen-muted); font: 11px/16px var(--font-mono); cursor: pointer; }
+/* The agent, where the page asks for it: under the code, a line to ask it by; over the line, once there is one, the
+   conversation, newest at its foot, as tall as it needs to a half of the panel */
+.chat { display: flex; flex: none; flex-direction: column; max-height: 50%; min-height: 0; padding-bottom: 10px; border-top: 1px solid var(--color-screen-rule); }
+.chat-form textarea { flex: none; min-height: 34px; padding: 0 12px; border: 1px solid var(--color-screen-rule); border-radius: 8px; background: var(--color-screen-well); color: var(--color-screen-ink); font: 13px var(--font-body); }
+.chat-form textarea:focus { border-color: var(--color-screen-accent); outline: none; }
+.chat-form textarea::placeholder { color: var(--color-screen-muted); }
+/* The agent: the conversation, newest at the foot, what to say under it */
+.chat-log { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 8px 14px; }
+.chat-connect code { padding: 2px 6px; border-radius: 5px; background: var(--color-quiet); color: var(--color-screen-bright); font: 12px var(--font-mono); }
+.link { padding: 0; border: 0; background: none; color: var(--color-screen-bright); text-decoration: underline; text-underline-offset: 3px; }
+.chat-message { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+.chat-message.user p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-message.user { width: fit-content; max-width: 85%; margin-left: auto; padding: 6px 10px; border-radius: 10px; background: var(--color-quiet); color: var(--color-screen-bright); }
+.chat-message.agent { color: var(--color-screen-ink); }
+/* a call the agent made, where it made it: done, a tick; refused, a cross */
+.chat-step { display: flex; gap: 7px; margin: 3px 0; color: var(--color-screen-muted); font: 11.5px/1.45 var(--font-mono); overflow-wrap: anywhere; }
+.chat-step::before { content: '✓'; flex: none; width: 10px; color: var(--color-screen-muted); }
+.chat-step.failed::before { content: '✗'; color: var(--color-screen-error); }
+.chat-step > span { min-width: 0; }
+/* a place on the sound, a click away: the step's words underlined as a link's, dotted */
+.chat-step button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted var(--color-screen-muted); text-underline-offset: 3px; }
+.chat-step button:hover, .chat-step button:focus-visible { color: var(--color-screen-bright); text-decoration-color: currentColor; }
+/* what it came to */
+.chat-note { color: var(--color-screen-soft); }
+.chat-step.failed .chat-note { color: var(--color-screen-error); }
+.md + .chat-step { margin-top: 8px; }
+.chat-step + .md, .chat-table + .md { margin-top: 8px; }
+/* its values, under it, indented past the tick: the check table's rows */
+.chat-message .chat-table { width: calc(100% - 17px); margin: 2px 0 6px 17px; }
+.chat-message .chat-table th[scope="row"] { white-space: normal; }
+/* a value takes half the row at most, wrapping at its spaces past that: the name keeps the rest */
+.chat-message.agent { container-type: inline-size; }
+.chat-message .chat-table td { white-space: normal; }
+.chat-message .chat-table td > span:last-child { display: inline-block; max-width: 50cqi; }
+/* the agent's words, Markdown (markdown.js), set as the panel's own text: code in its wells, tables ruled, links underlined */
+.md { overflow-wrap: break-word; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md :is(p, ul, ol, pre, blockquote, .md-table) { margin: 0 0 8px; }
+.md :is(h1, h2, h3, h4, h5, h6) { margin: 14px 0 6px; color: var(--color-screen-bright); font-size: 13px; font-weight: 600; line-height: 1.35; }
+.md h1 { font-size: 15px; }
+.md h2 { font-size: 14px; }
+.md :is(ul, ol) { padding-left: 20px; }
+.md li { margin: 2px 0; }
+.md li > :is(ul, ol, p) { margin: 2px 0 0; }
+.md li::marker { color: var(--color-screen-muted); }
+.md strong { color: var(--color-screen-bright); font-weight: 600; }
+.md del { color: var(--color-screen-muted); }
+.md a { color: var(--color-screen-bright); text-decoration: underline var(--color-screen-muted); text-underline-offset: 2px; }
+.md a:hover { text-decoration-color: currentColor; }
+.md code { padding: 1px 5px; border-radius: 4px; background: var(--color-quiet); color: var(--color-screen-bright); font: 12px var(--font-mono); }
+.md pre { padding: 8px 10px; overflow-x: auto; border-radius: 8px; background: var(--color-screen-well); }
+.md pre code { padding: 0; background: none; color: var(--color-screen-ink); white-space: pre; }
+.md blockquote { padding-left: 10px; border-left: 2px solid var(--color-screen-rule); color: var(--color-screen-soft); }
+.md hr { margin: 12px 0; border: 0; border-top: 1px solid var(--color-screen-rule); }
+.md-table { overflow-x: auto; }
+.md table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.4; }
+.md :is(th, td) { padding: 5px 10px 5px 0; border-top: 1px solid var(--color-screen-rule); text-align: left; vertical-align: top; }
+.md :is(th, td):last-child { padding-right: 0; }
+.md thead th { border-top: 0; color: var(--color-screen-muted); font-weight: 500; }
+.md :is(th, td).right { text-align: right; }
+.md :is(th, td).center { text-align: center; }
+/* while it answers: three dots in turn, what it does now, one line, and how long it has taken */
+.chat-busy { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 4px 0 0; color: var(--color-screen-muted); font: 11px var(--font-mono); }
+.chat-doing { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-elapsed { flex: none; margin-left: auto; color: var(--color-screen-muted); font-variant-numeric: tabular-nums; }
+.chat-dots { display: inline-flex; gap: 3px; }
+.chat-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: chat-dot 1.2s ease-in-out infinite; }
+.chat-dots i:nth-child(2) { animation-delay: .15s; }
+.chat-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes chat-dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .chat-dots i { animation: none; opacity: .6; } }
+/* its conversations: the open one's name, a click listing the tab's others; a new one */
+.chat-head { display: flex; flex: none; align-items: center; gap: 4px; padding: 4px 8px 0 8px; }
+.chat-title { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-soft); font-size: 12px; font-weight: 500; }
+.chat-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-title svg { width: 14px; height: 14px; color: var(--color-screen-muted); }
+.chat-title:hover, .chat-title:focus-visible { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.chat-head .icon-button { width: 28px; height: 28px; }
+.chat-head .icon-button svg { width: 16px; height: 16px; }
+.chat-item { display: flex; align-items: center; gap: 2px; }
+.chat-item .menu-item { flex: 1; min-width: 0; }
+.chat-item .menu-item strong { flex: 1; min-width: 0; overflow: hidden; font: 12px var(--font-body); text-overflow: ellipsis; white-space: nowrap; }
+.chat-item .menu-item span { flex: none; font-size: 11px; }
+/* its delete, where the pointer is (always, where there is none) */
+.chat-drop { flex: none; width: 28px; height: 28px; opacity: 0; }
+.chat-drop svg { width: 14px; height: 14px; }
+.chat-item:is(:hover, :focus-within) .chat-drop { opacity: 1; }
+@media (hover: none) { .chat-drop { opacity: 1; } }
+.chat-error { display: block; margin-top: 4px; color: var(--color-screen-error); font-size: 12px; }
+.chat-form { display: flex; flex: none; align-items: flex-end; gap: 8px; padding: 8px 14px 0; }
+.chat-form textarea { flex: 1; min-height: 34px; max-height: 30vh; padding: 7px 12px; resize: none; line-height: 1.4; field-sizing: content; }
+.chat-send { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: var(--color-button); color: var(--color-button-ink); }
+.chat-send svg { width: 17px; height: 17px; }
+/* the agent asked, under the message: a click lists the others the bridge found */
+.chat-agent { display: flex; align-self: flex-start; align-items: center; gap: 2px; max-width: calc(100% - 20px); height: 24px; margin: 4px 0 0 10px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-muted); font-size: 11.5px; }
+.chat-agent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-agent svg { flex: none; width: 13px; height: 13px; color: var(--color-screen-muted); }
+.chat-agent:hover, .chat-agent:focus-visible { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+#agents-menu { position-area: top span-right; }
+/* until it connects, the line itself, pressed opening the bridge's address and key over it */
+.chat-line { flex: none; height: 34px; margin: 8px 14px 0; padding: 0 12px; border: 1px dashed var(--color-screen-rule); border-radius: 8px; background: none; color: var(--color-screen-muted); font: 13px var(--font-body); text-align: left; }
+.chat-line:hover, .chat-line:focus-visible, .chat-line[aria-expanded="true"] { border-color: var(--color-screen-muted); color: var(--color-screen-bright); }
+.chat-connect { flex: none; overflow: auto; padding: 8px 14px 0; }
+.chat-connect > .field-note:first-child { margin: 0 0 8px; overflow: visible; white-space: normal; line-height: 1.45; }
+.chat-connect .field { margin-bottom: 6px; }
+.chat-connect .field-note { margin: 2px 0 4px; }
+
+/* A band's look at its head's right, over its axis, on its names' row (a sound's embedded, at its foot's: view.js
+   placeLook), its lock by it while locked: quiet till pointed at, the look lit while how it shows is open by it, the
+   lock lit */
+.lane-look, .layer button { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--color-screen-muted); cursor: pointer; }
+.lane-look { position: absolute; z-index: 1; }
+.lane-look[hidden] { display: none; }
+.lane-look svg, .layer button svg { width: 13px; height: 13px; }
+.lane-look:hover, .lane-look[aria-expanded="true"], .layer button:hover, .layer-look[aria-expanded="true"] { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+/* The bands' layers (index.html .layers), over the picture, each over its band from its head to its lanes' foot
+   (view.js onlayout), letting presses through to the picture but on its own buttons */
+.layers { position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: 2; pointer-events: none; }
+.layer-rows { position: absolute; top: 0; left: 0; right: 0; overflow: hidden; }
+.layer { position: absolute; left: 0; right: 0; color: var(--color-screen-soft); font: 11px/16px var(--font-mono); }
+.layer > * { position: absolute; pointer-events: auto; }
+.layer-look { top: 1px; right: calc(var(--axis, 48px) - 17px); }
+/* shown with its band pointed at, or itself, or how it shows open by it */
+.layer:not(.hot) .layer-look:not(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 0; }
+.layer-lock { top: 1px; right: calc(var(--axis, 48px) + 2px); color: var(--color-screen-accent) !important; }
+/* its name written anew (its menu's Rename), where its head starts */
+/* Where the view stops short of the sound, its lanes fade out at that edge (view.js placeFades), as a list scrolled on
+   does: the ground they lie on over them, from clear to whole, laid where the slab's lies (its gradient, from the
+   slab's top: --ground-top, --ground-h), so it is the ground's own colour at every height; as tall as the lanes */
+.plot .fade { position: absolute; top: 0; z-index: 0; width: 24px; pointer-events: none; background: linear-gradient(var(--color-screen), var(--color-screen-low)) 0 var(--ground-top, 0) / 100% var(--ground-h, 100%) no-repeat; }
+.plot .fade[hidden] { display: none; }
+.plot .fade-start { -webkit-mask-image: linear-gradient(to left, transparent, #000); mask-image: linear-gradient(to left, transparent, #000); }
+.plot .fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000); mask-image: linear-gradient(to right, transparent, #000); }
+/* What an edit is still making (view.js frozen): blurred, a soft light passing along it, as a part still calculating;
+   on a layer of its own, the compositor moving the light */
+.plot .veil { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; backdrop-filter: blur(1.5px); }
+.plot .veil[hidden] { display: none; }
+.plot .veil::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 50%; background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--color-screen-bright) 10%, transparent), transparent); transform: translateX(-100%); animation: veil 1.1s ease-in-out infinite; will-change: transform; }
+@keyframes veil { to { transform: translateX(200%); } }
+@media (prefers-reduced-motion: reduce) { .plot .veil::after { animation: none; transform: none; width: 100%; background: color-mix(in oklch, var(--color-screen-bright) 5%, transparent); } }
+:is(.lane-look, .layer button):focus-visible { outline: 1px solid var(--color-screen-accent); outline-offset: 1px; }
+
+/* the takes of a place (view.js placeTakes): its numbers in its strip, written as a range's name is (view.js NAMEH,
+   label()), side by side, the one heard lit, … lit while its menu is open; the fork adds an empty take there, off while
+   one is */
+.plot .takes { position: absolute; z-index: 1; display: flex; background: var(--color-screen); }
+.plot .takes[hidden] { display: none; }
+.plot .takes button { height: 14px; padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--color-screen-muted); font: var(--font-size-label) var(--font-mono); cursor: pointer; }
+.plot .takes button:hover:not([aria-disabled="true"]) { color: var(--color-screen-bright); }
+.plot .takes button:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--color-screen-bright); }
+.plot .takes button:focus-visible { outline: 1px solid var(--color-screen-accent); outline-offset: -1px; }
+.plot .takes .takes-add { color: var(--color-screen-soft); }
+.plot .takes button svg, .plot .fork svg { display: block; width: 14px; height: 14px; stroke-width: 2.6; }
+.plot .takes .takes-add[aria-disabled="true"] { color: var(--color-screen-muted); cursor: default; }
+/* a range's fork (view.js placeFork), where takes' numbers stand: takes started there. Its mark drawn as a fade's is
+   in its square under it (overlay.js paintGrips): a line 1.5 px thick, some 10 px across, the softer ink */
+.plot .fork { position: absolute; z-index: 1; display: grid; place-items: center; width: 14px; height: 14px; padding: 0; border: 0; background: var(--color-screen); color: var(--color-screen-soft); cursor: pointer; }
+.plot .fork[hidden] { display: none; }
+.plot .fork:hover { color: var(--color-screen-bright); }
+
+/* a name written on where it is drawn (view.js named): its text in place, as wide as it, no box round it */
+.marker-name { position: absolute; z-index: 2; min-width: 2ch; padding: 0; border: 0; background: none; color: var(--color-screen-bright); caret-color: var(--color-screen-bright); font: 11px var(--font-mono); line-height: 18px; outline: none; }
+
+/* The page's hints (hint.js): a few words by what they are about, over everything; a theme's to restyle */
+.hint { position: fixed; z-index: 20; top: 0; left: 0; max-width: min(380px, calc(100vw - 8px)); padding: 1px 6px; overflow: hidden; border-radius: 4px; background: var(--color-tip); color: var(--color-screen-bright); box-shadow: 0 0 0 1px var(--color-screen-rule); font: 11px/16px var(--font-mono); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.hint svg { width: 12px; height: 12px; margin: 0 4px -2px -1px; }
+/* The controls' tooltips (popoff): raised, as the menus are, the name bright, the keys in the mono, softer, after it:
+   the design system's (assets/tokens.css --popoff-*), on the skin's inks and its theme's --color-tip */
+:root { --color-quiet-hover: color-mix(in oklab, var(--color-quiet), var(--color-screen-ink) 5%); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Menus and the search */
+.menu { width: 300px; max-height: calc(100dvh - var(--bar) - 24px); margin: 0; padding: 6px; overflow: auto; border: 0; border-radius: 10px; background: var(--color-menu); color: var(--color-screen-soft); box-shadow: var(--shadow-menu); position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; margin-block: 6px; }
+/* a list as tall as its room, scrolled only where still cut short: no bare scrollbar; at each edge more lies past, the
+   rows fading out under a chevron pointing there, laid over them, taking no room; pointed at, it scrolls the list that
+   way (menu.js cue: the first child and the last, shown by data-up, data-down) */
+:is(.menu, .found-list, .found-group[data-sub]) { scrollbar-width: none; }
+:is(.menu, .found-list, .found-group[data-sub])::-webkit-scrollbar { display: none; }
+.menu-more { position: sticky; z-index: 1; display: flex; box-sizing: border-box; justify-content: center; height: 30px; margin: 0 -6px; color: var(--color-screen-muted); pointer-events: none; visibility: hidden; }
+.menu-more.up { top: -6px; align-items: flex-start; margin-top: -6px; margin-bottom: -24px; padding-top: 3px; background: linear-gradient(var(--color-menu) 35%, transparent); }
+.menu-more.down { bottom: -6px; align-items: flex-end; margin-top: -24px; margin-bottom: -6px; padding-bottom: 3px; background: linear-gradient(transparent, var(--color-menu) 65%); }
+[data-up] > .menu-more.up, [data-down] > .menu-more.down { visibility: visible; pointer-events: auto; }
+.menu-more svg { width: 14px; height: 14px; }
+.menu.wide { width: 380px; }
+.menu.narrow { width: 230px; }
+#rate-menu, #channels-menu, #depth-menu { position-area: top span-right; }
+/* another rate, written in under the common ones */
+.rate-other { display: flex; gap: 6px; margin: 6px 4px 2px; padding-top: 8px; border-top: 1px solid var(--color-screen-rule); }
+.rate-other .name-input { flex: 1; }
+.rate-other input::-webkit-inner-spin-button { display: none; }
+/* Options, a group each: its name, its choices as keys, what each does in its tooltip (the settings, a picture's
+   dropdown) */
+.option-label { margin: 0 0 6px; color: var(--color-screen-muted); font: 12px var(--font-body); }
+.option-group .choices button { min-height: 26px; padding: 0 9px; font-size: 11.5px; }
+/* a look, a select as Figma's, in the keys' own bezel: the one chosen, its preview (a strip of its colours) and its
+   name, a chevron; pressed, its list under it, each with its preview, the chosen one checked as the menus' are */
+.swatch { flex: none; width: 28px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px oklch(0% 0 0 / .35); }
+.select-button { display: flex; align-items: center; gap: 8px; min-width: 170px; height: 28px; padding: 0 6px 0 7px; border: 0; border-radius: 7px; background: linear-gradient(var(--key-face), var(--key-face)), var(--color-screen); box-shadow: inset 0 1px 0 var(--key-light), 0 0 0 1px var(--key-bezel), 0 1px 0 1px var(--key-light); color: var(--color-screen-ink); font: 11.5px var(--font-mono); text-align: left; }
+.select-button:hover, .select-button:has(+ :popover-open) { color: var(--color-screen-bright); }
+.select-button svg { width: 13px; height: 13px; margin-left: auto; color: var(--color-screen-muted); }
+/* as tall as its options: height auto, not a popover's fit-content, under which WebKit (Safari 26.5) stretches a grid's
+   rows to the window */
+.select-list { position: fixed; inset: auto; height: auto; margin: 0; padding: 4px; border: 0; border-radius: 8px; background: var(--color-menu); box-shadow: var(--shadow-menu); }
+.select-list:popover-open { display: grid; }
+.select-list button { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px 0 6px; border: 0; border-radius: 5px; background: none; color: var(--color-screen-soft); font: 11.5px var(--font-mono); text-align: left; }
+.select-list button:hover { background: var(--color-menu-select); color: var(--color-menu-select-ink); }
+.select-list button[aria-selected="true"] { color: var(--color-screen-bright); }
+.select-list button[aria-selected="true"]::after { content: '✓'; margin-left: auto; padding-left: 14px; font-size: 12px; }
+/* a quantity, a fader as the keys are made: its slot sunk in their bezel, notched at each step, its cap a key, raised;
+   each step named under its notch */
+.option-slider { display: grid; gap: 3px; max-width: 220px; }
+.option-slider input { width: 100%; height: 22px; margin: 0; background: none; -webkit-appearance: none; appearance: none; }
+.option-slider input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--key-bezel); box-shadow: inset 0 1px 2px var(--key-shadow), 0 1px 0 var(--key-light); }
+.option-slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--key-bezel); box-shadow: inset 0 1px 2px var(--key-shadow), 0 1px 0 var(--key-light); }
+.option-slider input::-webkit-slider-thumb { width: 14px; height: 20px; margin-top: -7px; border: 0; border-radius: 4px; background: linear-gradient(90deg, transparent 6px, var(--key-bezel) 6px 8px, transparent 8px), linear-gradient(var(--key-face), var(--key-face)), var(--color-screen); box-shadow: inset 0 1px 0 var(--key-light), 0 0 0 1px var(--key-bezel), 0 2px 3px var(--key-shadow); -webkit-appearance: none; }
+.option-slider input::-moz-range-thumb { width: 14px; height: 20px; border: 0; border-radius: 4px; background: linear-gradient(90deg, transparent 6px, var(--key-bezel) 6px 8px, transparent 8px), linear-gradient(var(--key-face), var(--key-face)), var(--color-screen); box-shadow: inset 0 1px 0 var(--key-light), 0 0 0 1px var(--key-bezel), 0 2px 3px var(--key-shadow); }
+/* each notch under where the cap's middle stops: a span as wide as the cap, its name centred on it past its sides */
+.option-ticks { display: flex; justify-content: space-between; color: var(--color-screen-muted); font: 11px var(--font-mono); }
+.option-ticks span { display: flex; flex-direction: column; align-items: center; width: 14px; white-space: nowrap; }
+.option-ticks span::before { content: ''; width: 1px; height: 4px; margin-bottom: 2px; background: var(--color-screen-muted); }
+.option-ticks .on { color: var(--color-screen-bright); }
+/* The dropdown: how the picture shown draws, every group in sight */
+.dropdown { position: fixed; inset: auto; width: max-content; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; padding: 8px 10px 10px; overflow: auto; border: 0; border-radius: 12px; background: var(--color-menu); color: var(--color-screen-soft); box-shadow: var(--shadow-menu); }
+.dropdown .option-group + .option-group { margin-top: 14px; }
+.dropdown .option-label { color: var(--color-screen-ink); font-weight: 500; }
+/* The export, a dropdown over its button at the bar's right end: the file, then the edit list, folded */
+.menu.export { width: 360px; max-width: calc(100vw - 16px); padding: 0 14px 4px; container-type: inline-size; }
+.panel-group { display: flex; flex: none; align-items: baseline; gap: 8px; margin: 16px 0 8px; overflow: hidden; color: var(--color-screen-ink); font-size: 12px; font-weight: 500; white-space: nowrap; }
+/* what it is for, in a few words after it; its name a span of its own where the page writes it (the settings') */
+.panel-group span { min-width: 0; overflow: hidden; color: var(--color-screen-muted); font-weight: 400; text-overflow: ellipsis; }
+.panel-group .panel-name { flex: none; color: inherit; font-weight: inherit; }
+.export .choices button { min-height: 26px; padding: 0 9px; font-size: 11.5px; }
+/* The export's forms, one after another, a rule between, each folded or open: the file (open), the edit list. A field each: its name in a column of its own, its control, what it means. The
+   settings' sections alike, a group of options each field */
+.export .form { padding-bottom: 6px; }
+.export .form + .form { border-top: 1px solid var(--color-screen-rule); }
+.export .form[open] { display: grid; gap: 14px; padding-bottom: 20px; }
+/* what a form holds lays out in its details' own box, which the grid above would take as one item: the fields' gap is
+   that box's */
+.export .form[open]::details-content { display: grid; gap: 14px; }
+.export .form > summary { margin: 12px 0 6px; list-style: none; cursor: pointer; }
+.export .form > summary::-webkit-details-marker { display: none; }
+.export .form > summary::before { content: '›'; width: 8px; color: var(--color-screen-muted); transition: rotate var(--dur-micro) var(--ease-out); }
+.export .form[open] > summary::before { rotate: 90deg; }
+.export .form > summary:hover { color: var(--color-screen-bright); }
+.export .choices.wide { width: 100%; }
+/* each as wide as its label, the room left shared out: a long label is never broken to make them even */
+.export .choices.wide { flex-wrap: nowrap; }
+.export .choices.wide button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a narrow panel: the keys closer round their labels, and a field's choices under its name, so a row of them still fits */
+@container (max-width: 340px) {
+  .export .choices button { padding: 0 4px; font-size: 11px; }
+  .export .field:has(> .choices) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .export .field:has(> .choices) > .choices { grid-column: 1; }
+}
+.form-note { margin: -7px 2px 0; color: var(--color-screen-muted); font-size: 11.5px; text-align: right; }
+.field { display: grid; grid-template-columns: 64px auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 28px; }
+.field-label { color: var(--color-screen-muted); font-size: 12px; }
+.field-note { overflow: hidden; color: var(--color-screen-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.field > .choices, .field > .name-input { grid-column: 2 / -1; }
+/* a field whose choices want the row: its label over them */
+.field.under { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.field.under > .choices { grid-column: 1; }
+/* a name and its extension, one field */
+.name-input { display: flex; align-items: center; min-width: 0; height: 28px; padding: 0 9px; border: 1px solid var(--color-screen-rule); border-radius: 6px; background: var(--color-screen-well); font: 12px var(--font-mono); }
+.name-input:focus-within { border-color: var(--color-screen-accent); }
+.name-input input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--color-screen-bright); font: inherit; outline: none; }
+.name-input input::placeholder { color: var(--color-screen-muted); }
+.name-input span { color: var(--color-screen-muted); }
+/* on or off, as a switch: its knob slides over */
+.switch { position: relative; width: 30px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: var(--color-screen-hover); transition: background var(--dur-micro) var(--ease-out); }
+.switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-screen-soft); transition: translate var(--dur-micro) var(--ease-out), background var(--dur-micro) var(--ease-out); }
+.switch[aria-checked="true"] { background: var(--color-screen-bright); }
+.switch[aria-checked="true"] span { translate: 12px 0; background: var(--color-screen); }
+/* the act: what it makes, and how large */
+.export .export-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin: 4px 0 0; padding: 0 14px; border: 0; border-radius: 9px; background: var(--color-quiet); color: var(--color-screen-bright); font-size: 13px; font-weight: 500; }
+.export .export-button:hover:not(:disabled) { background: var(--color-quiet-hover); }
+/* a lesser act: the edit list, connecting the agent */
+.quiet-button { display: flex; align-items: center; justify-content: center; justify-self: start; min-height: 34px; margin: 4px 0 0; padding: 0 14px; border: 0; border-radius: 9px; background: var(--color-quiet); color: var(--color-screen-bright); font-size: 12.5px; font-weight: 500; }
+.quiet-button:hover:not(:disabled) { background: var(--color-quiet-hover); }
+.export-size { font: 12px var(--font-mono); opacity: .6; }
+.export-row { display: flex; align-items: center; gap: 6px; }
+.export .export-tracks { min-height: 36px; margin: 4px 0 0; border-radius: 9px; }
+.check-table { width: 100%; border-collapse: collapse; font: 11px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; transition: opacity var(--dur-short) var(--ease-out); }
+.check-table.stale { opacity: .45; }
+.check-table th, .check-table td { padding: 5px 6px; border-top: 1px solid var(--color-screen-rule); text-align: right; white-space: nowrap; }
+.check-table thead th { border-top: 0; color: var(--color-screen-muted); font: 11px var(--font-body); }
+.check-table th[scope="row"], .check-table thead th:first-child { text-align: left; color: var(--color-screen-ink); font-weight: 400; }
+.check-table td { color: var(--color-screen-soft); }
+.check-table .fail { color: var(--color-screen-error); }
+.check-table .pass .mark { color: var(--color-screen-bright); }
+.check-table .info, .check-table .limit { color: var(--color-screen-muted); }
+.check-table tr[title]:not([title=""]) th[scope="row"] { text-decoration: underline dotted var(--color-screen-muted); text-underline-offset: 3px; }
+.check-note { margin: 10px 6px 0; color: var(--color-screen-muted); font-size: 11px; }
+.check-note a { color: var(--color-screen-soft); }
+.check-note a:hover { color: var(--color-screen-bright); }
+.menu-item { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 12px; }
+.menu-item strong { flex: none; color: var(--color-screen-ink); font: 500 12px var(--font-mono); }
+/* an agent's model, under the agent it runs */
+.menu-item.agent-model { min-height: 28px; padding-left: 22px; color: var(--color-screen-soft); }
+.menu-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-screen-muted); }
+.menu-item:hover, .menu-item[aria-current="true"] { background: var(--color-menu-select); color: var(--color-menu-select-ink); }
+.menu-item:is(:hover, [aria-current="true"]) :is(strong, span) { color: inherit; }
+.menu-group { margin: 10px 10px 4px; color: var(--color-screen-muted); font-size: 11px; font-weight: 500; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.search { width: min(620px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 48px)); padding: 0; border: 0; border-radius: var(--radius-slab); background: var(--color-screen); color: var(--color-screen-soft); box-shadow: var(--shadow-menu); }
+.elsewhere { padding: 20px; border: 0; border-radius: var(--radius-slab); background: var(--color-screen); color: var(--color-screen-ink); box-shadow: var(--shadow-menu); text-align: center; }
+.elsewhere p { margin: 0 0 14px; }
+.elsewhere .bar-button { color: var(--color-screen-ink); border: 1px solid var(--color-screen-rule); }
+.elsewhere .bar-button:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.search-form { display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid var(--color-screen-rule); }
+.search-form input { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border: 1px solid var(--color-screen-rule); border-radius: 8px; background: var(--color-screen-well); color: var(--color-screen-ink); }
+.search .bar-button.primary { background: var(--color-button); color: var(--color-button-ink); }
+.search .bar-button:not(.primary) { color: var(--color-screen-ink); border: 1px solid var(--color-screen-rule); }
+.search .bar-button:hover:not(:disabled) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.search .icon-button { color: var(--color-screen-muted); }
+.search-state { margin: 10px 18px 0; color: var(--color-screen-muted); font-size: 12px; min-height: 18px; }
+.results { margin: 0; padding: 6px 8px 10px; list-style: none; overflow: auto; max-height: 480px; }
+.results li { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; }
+.results li:hover { background: var(--color-screen-hover); }
+.results .icon-button { color: var(--color-screen-bright); }
+.result-text { display: grid; flex: 1; min-width: 0; }
+.result-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-screen-ink); font-weight: 500; font-size: 13px; }
+.result-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-screen-muted); font-size: 11px; }
+.file-input { display: none; }
+/* What the mouse and keys do */
+.help { width: min(560px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 48px)); padding: 0 0 12px; border: 0; border-radius: var(--radius-slab); background: var(--color-screen); color: var(--color-screen-soft); box-shadow: var(--shadow-menu); }
+:is(.search, .elsewhere, .help)::backdrop { background: oklch(20% 0 0 / .35); }
+.help-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 0 8px; }
+.help .icon-button { color: var(--color-screen-muted); }
+.help-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 4px 18px 8px; font-size: 12.5px; }
+.help-list dt { color: var(--color-screen-ink); font: 12px var(--font-mono); }
+.help-list dd { margin: 0; color: var(--color-screen-muted); }
+
+@media (max-width: 720px) {
+  :root { --gutter: 8px; --bar: 44px; }
+  .bar { gap: 4px; padding-inline: 12px 8px; }
+  .wordmark { font-size: 18px; margin-right: 4px; }
+  .wordmark .logo { width: 16px; }
+  .wordmark .logo canvas { height: 27px; }
+  .bar-button { padding: 0 8px; }
+  .bar-end > .bar-button:not(.primary) { display: none; }
+}
+/* A window narrow and upright: the panel a sheet over the lower part of the output, the whole width, as tall as it can
+   be and keep a strip of the picture over it. Wide and short (a laptop's, a landscape phone's), the panel stays beside
+   the picture: under it, the tracks would have no room to scroll through */
+@media (max-width: 760px) and (orientation: portrait) {
+  .app .panes > .side-slab { position: absolute; z-index: 3; grid-area: 2 / 1 / 3 / -1; inset: auto 6px 6px; width: auto; max-width: none; height: max(min(260px, calc(100% - 12px)), calc(100% - 80px)); border-radius: 10px; background: var(--color-menu); box-shadow: var(--shadow-menu); }
+  .app .panes[data-side="none"] > .view-slab, .app .panes > .view-slab { grid-column: 1 / -1; }
+  .app .panel-edge { display: none; }
+}
+/* A phone held upright: the slab split, the picture over the code, half of it each, the bar between them; </> at the
+   tabs' right end, a finger's size */
+@media (max-width: 760px) and (min-height: 521px) and (orientation: portrait) {
+  html:not(.embed) .app .panes { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+  html:not(.embed) .app .panes[data-side="open"] { grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  html:not(.embed) .app .panes > .view-slab { grid-area: 2 / 1 / 3 / -1; }
+  html:not(.embed) .app .panes > .status { grid-area: 3 / 1 / 4 / -1; grid-template-columns: minmax(0, 1fr) auto; }
+  html:not(.embed) .app .status-main { padding-right: 0; }
+  html:not(.embed) .app .status-end { padding-right: 10px; }
+  html:not(.embed) .app .side-head .tabs.icons button { width: 44px; min-height: 44px; }
+  html:not(.embed) .app .panes > .side-slab { position: relative; z-index: auto; grid-area: 4 / 1 / 5 / -1; inset: auto; width: auto; height: auto; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--color-screen-rule); border-radius: 0 0 var(--radius-slab) var(--radius-slab); background: var(--color-side); box-shadow: none; }
+}
+/* On a touchscreen there is nothing to drop: the empty track and Record say it
+/* A narrow bar: what the sound holds goes into the i by the export (its fold), then the digits are smaller, then the
+   levels, the rate and the length go there too, each
+   whole where the bar has the room for it, a tablet's too (a message takes the level's place as it is said); the
+   pictures' switch stays, on a
+   phone Before giving way to it (the Transport menu has it: Hear it before the edits), and on the narrowest Loop (there
+   too, and L), so undo and redo stay. With the panel open, the picture's
+   side of the bar alone, the rate and Before under the panel: the same, by its own room */
+@container bar (max-width: 950px) { .heard { display: none; } .status .status-more { display: block; } }
+@container bar (max-width: 870px) { .clock { --time-size: 28px; } .deck-slot { translate: 0 calc(40px * .3 - 28px * .3); } .status { padding-left: 4px; } }
+@container bar (max-width: 400px) { .clock { --time-size: 22px; padding: 0; } .deck-slot { translate: 0 calc(40px * .3 - 22px * .3); } }
+@container bar (max-width: 720px) { .readout { display: none; } }
+@container bar (max-width: 670px) { .facts { display: none; } }
+@container bar (max-width: 870px) { .checked > span { display: none; } .checked:not(:has(svg)) { display: none; } }
+@container bar (max-width: 515px) { .length { display: none; } }
+@container bar (max-width: 570px) { .status .before { display: none; } }
+@container bar (max-width: 380px) { .status .loop { display: none; } }
+@container picture (max-width: 744px) { .heard { display: none; } }
+@container picture (max-width: 790px) { .clock { --time-size: 28px; } .deck-slot { translate: 0 calc(40px * .3 - 28px * .3); } }
+@container picture (max-width: 500px) { .readout { display: none; } }
+@container picture (max-width: 400px) { .clock { --time-size: 22px; padding: 0; } .deck-slot { translate: 0 calc(40px * .3 - 22px * .3); } }
+@container picture (max-width: 450px) { .length { display: none; } }
+/* narrow windows: the menu's names go small before anything else */
+@media (max-width: 900px) { .menubar-item { padding: 0 6px; font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* In the Mac app (?desktop, desktop/app.js): its menus are the Mac's menu bar and its panels' buttons the window's
+   toolbar, so the page has neither; the panes the whole window, edge to edge, under its title bar */
+html.desktop .app { grid-template-rows: minmax(0, 1fr); }
+html.desktop .app > .bar, html.desktop .panes > .side-head { display: none; }
+html.desktop .panes { margin: 0; border-radius: 0; box-shadow: none; }
+html.desktop body { background: var(--color-screen); }
+html.desktop .status-end { padding-right: 28px; }
+/* The page's wrap, a trial (?wrap=, app/index.html; the site's owner, 28 Nov: "The rounded corners are much. I am
+   concerned it has different UI than the rest of the site. I would keep maybe all of it dark ... The header should not
+   be white. We need to experiment with wrappers"). dark: the whole page the screen's dark, its bar in the screen's
+   inks (the page's own tokens given the screen's from the body down, so the bar and what it opens are not restyled by
+   hand), the slab to the window's edges, square, no cast. site: the same under another page's header
+   (audio.js.org/editor/ frames it): that header holds the mark, so the bar shows none, its menus first */
+html[data-wrap] body { --color-paper: var(--color-screen); --color-ink: var(--color-screen-ink); --color-soft-ink: var(--color-screen-soft); --color-muted: var(--color-screen-muted); --color-rule: var(--color-screen-rule); --color-hover: var(--color-screen-hover); background: var(--color-screen); }
+html[data-wrap] .panes { margin: 0; border-radius: 0; box-shadow: none; }
+html[data-wrap] .panes > :is(.view-head, .side-head) { border-radius: 0; }
+html[data-wrap] .progress i::before { background: var(--color-screen-rule); }
+html[data-wrap] .progress i::after { background: var(--color-screen-bright); }
+html[data-wrap="site"] .bar > .wordmark { display: none; }
+html[data-wrap="site"] .bar { padding-inline: var(--wrap-in, calc(var(--gutter) + 6px)); }
+html.desktop .panes > .status { padding-bottom: 4px; }
+
+/* Embedded in another page (embed.js, <audio-app>): the slab alone, filling the frame, its corners the frame's. Over the
+   picture, in the tabs' place, the way to the whole editor; no panels' tabs, the panel the page chose. Wide, the panel at
+   the picture's right as in the editor; narrow, under the bar, the whole width, never a sheet over the picture */
+html.embed, html.embed body { background: none; }
+html.embed .app { grid-template-rows: minmax(0, 1fr); }
+html.embed .app > .bar, html.embed .files, html.embed .side-head { display: none; }
+/* the panel nearly half the frame: an article's code reads in lines of 50 characters or so */
+html.embed .app .panes { --panel: clamp(320px, 46vw, 560px); margin: 0; border-radius: var(--radius-slab); box-shadow: none; }
+.embed-open { display: inline-flex; flex: 0 1 auto; margin-left: auto; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px; border-radius: 6px; color: var(--color-screen-muted); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.embed-open:hover { color: var(--color-screen-bright); }
+.embed-open:focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+.embed-open .embed-name { margin-right: 4px; color: var(--color-screen-soft); font: 600 13px var(--font-display); letter-spacing: -.03em; }
+.embed-open svg { width: 15px; height: 15px; }
+.embed-open .embed-label { overflow: hidden; text-overflow: ellipsis; }
+/* (the long words, Open in editor, gone on a phone; the chain has its mark alone) */
+@media (max-width: 420px) { html:not([data-edits="chain"]) .embed-open .embed-label { display: none; } }
+/* over the picture at the left, the sound's name, a menu of its ways in, as a tab's */
+.embed-sound { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-soft); font: var(--text-sm) var(--font-mono); cursor: pointer; }
+.embed-sound:hover, .embed-sound[aria-expanded="true"] { color: var(--color-screen-bright); background: var(--color-screen-hover); }
+.embed-sound svg { flex: none; width: 15px; height: 15px; }
+/* (no chevron: a button's, its ground lit under the hand and while its menu is open, the accent's ring focused) */
+.embed-sound:focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+.embed-sound-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* after the loop, the page's quick edits (ops: one button, a menu of them) and a file of the reader's opened (open); at
+   the bar's right end, last, as the export is, the result saved (save): the history's own buttons, at its height and
+   its size, on the length's line */
+.status :is(.embed-ops, .embed-open-file, .embed-save) { position: relative; top: calc(var(--line) - 4.5px); }
+.status .embed-ops { margin-left: 6px; }
+.status .embed-save { margin-left: 1px; }
+/* with edits made, how many by its plus */
+.status .embed-ops.made { display: inline-flex; gap: 1px; width: auto; padding: 0 7px 0 4px; font: 11px var(--font-mono); }
+/* the view's switch among the facts: the look's icon, the picture shown */
+.embed-view { display: inline-grid; place-items: center; }
+.embed-view svg { display: block; width: 14px; height: 14px; }
+.status :is(.embed-ops:not(.made), .embed-open-file, .embed-save) { width: 28px; }
+.status :is(.embed-ops, .embed-open-file, .embed-save) { height: 28px; min-height: 28px; border-radius: 6px; color: var(--color-screen-soft); }
+.status :is(.embed-ops, .embed-open-file, .embed-save):hover:not(:disabled) { color: var(--color-screen-bright); background: var(--color-screen-hover); }
+.status :is(.embed-ops, .embed-open-file, .embed-save):disabled { opacity: .4; }
+/* after a tab's name, past a thin rule, what its sound is, in a word (tabs.js, readouts.js kindOf) */
+.head-kind { min-width: 0; padding-left: 10px; overflow: hidden; border-left: 1px solid color-mix(in oklab, currentColor 45%, transparent); color: var(--color-screen-soft); font: 13px/14px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+/* The edits the chain itself (?ui= edits chain), in the row over the picture after the sound's name, at its size: past
+   a thin bar, the edits made, each its name and its values, a thin bar between one and the next, as a flyer parts its
+   genres; each one a handle, dragged along the chain or onto the field (chain.js), pressed, its settings dropping from
+   it. Past another bar, where the next edit will stand, the field, Edit…, in the name's plain words, quieter than an
+   edit made, as wide as what it says (the history at the row's end: .head-end). Made ones running past the row's end run
+   on under it, the field with them, no line starting with a bar (menus.js fitChain) */
+/* (a chain run on under its row: the name and the save on its first line) */
+.view-head:has(> .embed-chain) { align-items: flex-start; }
+.view-head > .embed-sound:has(~ .embed-chain) { flex: none; }
+.embed-chain { --cell: 28px; display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; min-width: 0; color: var(--color-screen-soft); font: var(--text-sm)/var(--cell) var(--font-mono); }
+.embed-chain::before, .chain-step + :is(.chain-step, .chain-find)::before, .embed-chain[data-carry] .chain-step::before { content: ''; flex: none; align-self: center; width: 1px; height: 1.15em; background: currentColor; opacity: .55; }
+.embed-chain::before { margin: 0 2px 0 0; }
+.chain-step { display: inline-flex; align-items: center; min-width: 0; }
+.chain-step + :is(.chain-step, .chain-find)::before, .embed-chain[data-carry] .chain-step::before { margin: 0 2px; }
+/* (one a long chain runs on to a line of its own: no bar before it, its room kept: menus.js fitChain) */
+:is(.chain-step, .chain-find)[data-wrap]::before { visibility: hidden; }
+/* (while an edit is carried, the edits laid by their `order` as they would stand were it let go, a bar before each but
+   the first; its own place kept, empty: chain.js) */
+.embed-chain[data-carry] .chain-step[data-lead]::before { display: none; }
+.chain-step.carried > .chain-edit { visibility: hidden; }
+/* its icon (its own, else its kind's) shown only compact: where the names do not stand on one row (menus.js fitChain)
+   or the frame is a phone's, each edit its icon alone, its name and values its tooltip's and a screen reader's */
+.chain-edit .edit-icon { display: none; flex: none; width: 16px; height: 16px; }
+.embed-chain[data-compact] .chain-edit .edit-icon { display: block; }
+.embed-chain[data-compact] .chain-edit :is(.edit-name, .edit-values) { display: none; }
+.embed-chain[data-compact] .chain-edit[data-off] .edit-icon { color: var(--color-screen-muted); opacity: .6; }
+@container bar (max-width: 480px) {
+  .chain-edit .edit-icon { display: block; }
+  .chain-edit :is(.edit-name, .edit-values) { display: none; }
+  .chain-edit[data-off] .edit-icon { color: var(--color-screen-muted); opacity: .6; }
+}
+.chain-edit { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: var(--cell); padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-screen-ink); font: inherit; white-space: nowrap; cursor: grab; touch-action: pan-y; }
+:is(.embed-chain, .step-tab) .edit-name { font-weight: 500; }
+:is(.embed-chain, .step-tab) .edit-values { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-screen-soft); font-variant-numeric: tabular-nums; }
+/* (an edit with no values has none to lay: its empty place kept the gap before it, so Trim stood 6 px off its ground's
+   middle: the site's owner, 30 Nov, "The pipeline step no-units padding looks disbalanced - empty unit should not add
+   spacing") */
+:is(.embed-chain, .step-tab) .edit-values:empty { display: none; }
+/* (bypassed: where it stands, in the quiet ink, its name struck through, as a card's switched off is dimmed: chain.js
+   bypassEdit) */
+:is(.chain-edit, .step-tab)[data-off] :is(.edit-name, .edit-values) { color: var(--color-screen-muted); }
+:is(.chain-edit, .step-tab)[data-off] .edit-name { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* (skipped as it threw, the rest of the chain made without it: in the problem's red, as the status line says it,
+   its error its tooltip: menus.js failure) */
+:is(.chain-edit, .step-tab)[data-failed] :is(.edit-name, .edit-values, .edit-icon) { color: var(--color-screen-error); }
+/* (carried: a copy of it under the pointer, lifted off the row onto the settings' ground: chain.js) */
+.chain-carried { position: fixed; top: 0; left: 0; z-index: var(--z-drag); margin: 0; background: var(--color-menu); color: var(--color-screen-bright); box-shadow: var(--shadow-lifted); pointer-events: none; }
+.embed-chain[data-carry], .embed-chain[data-carry] .chain-edit { cursor: grabbing; }
+/* (a button, as a select's: what it says, in the soft ink, as wide as its words, no chevron; its bar in a column of
+   its own before it. Pointed at or its list open, the ground under it lit, as an edit's under the hand; focused, the
+   accent's ring) */
+.chain-find { display: inline-grid; grid-template-columns: max-content auto; flex: none; margin: 0 4px 0 0; }
+.chain-find > * { grid-area: 1 / 2; }
+.chain-find::before { grid-area: 1 / 1; }
+.chain-add { display: inline-flex; align-items: center; box-sizing: border-box; height: var(--cell); padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-screen-soft); font: inherit; white-space: nowrap; cursor: pointer; }
+.chain-add:is(:hover, [aria-expanded="true"]):not([aria-disabled="true"]) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.chain-add:focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+/* (while an edit is carried, a trash can, Remove, over the field and the bar before it, as wide as the field at least
+   and running on to the right where its words are wider, into the chain's room after the field (the history stands
+   at the row's end): laid over the row, so nothing on it moves as it comes. Lit while the edit would land on it:
+   chain.js) */
+.chain-find { position: relative; }
+.chain-find > .chain-trash { position: absolute; inset: 0 auto 0 0; z-index: 1; display: none; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-width: 100%; padding: 0 8px; border-radius: var(--radius-sm); color: var(--color-screen-soft); white-space: nowrap; pointer-events: none; }
+.chain-trash svg { flex: none; width: 15px; height: 15px; }
+.embed-chain[data-carry] .chain-find > .chain-trash { display: flex; }
+.embed-chain[data-carry] .chain-find::before { visibility: hidden; }
+.embed-chain[data-carry] .chain-add { color: transparent; }
+.chain-find[data-lit] > .chain-trash { background: var(--color-screen-hover); color: var(--color-screen-error); }
+:is(.chain-edit, .head-end .history .icon-button):hover:not([aria-disabled="true"], :disabled) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.chain-edit[aria-expanded="true"] { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+:is(.chain-edit, .head-end .history .icon-button):focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+/* with no sound to edit, dimmed, the keys still theirs */
+.embed-chain :is(.chain-edit, .chain-add)[aria-disabled="true"] { opacity: .35; cursor: default; }
+/* at the row's right end, aligned there: the history (none with no history; then both, in their places, the one that
+   cannot act dimmed); the save, its icon and its word; then the way to the repl, its mark alone, the last thing on the
+   row */
+.head-end { display: flex; flex: none; align-items: center; gap: 1px; margin-left: auto; }
+.view-head > .head-end ~ .embed-open { margin-left: 0; }
+.head-end .history { display: flex; gap: 1px; margin-right: 2px; }
+.head-end .icon-button { width: 28px; height: 28px; min-height: 28px; border-radius: var(--radius-sm); color: var(--color-screen-soft); }
+.head-end .icon-button svg { width: 16px; height: 16px; }
+.head-end .embed-save { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 6px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-screen-soft); font: inherit; font-size: 12px; white-space: nowrap; }
+.head-end .embed-save svg { flex: none; width: 16px; height: 16px; }
+/* Before, the bar's in its place: its sign alone, a square as the row's other signs are (its word its tooltip's);
+   pressed, the ground lit and the sign bright, while the sound before the edits is shown (play.js toggleAB) */
+.head-end .before { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 2px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-screen-soft); }
+.head-end .before svg { flex: none; width: 16px; height: 16px; }
+.head-end .before[aria-pressed="true"] { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.head-end .before[hidden] { display: none; }
+/* the sound before the edits, a ghost over the picture, taking no press (play.js beforeGhost) */
+.view > .before-ghost { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.head-end .embed-code[aria-expanded="true"], .head-end .embed-code:has(+ :popover-open) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+/* the code, a popover as the menus are (their ground, corners and shadow), under its button at the row's right end:
+   the script editor in it, the code pane's (editor.js codeToggle), its long lines wrapped. A card's width, between the
+   menus' 360 px and the picture's (a credit line in two or three lines), as tall as its lines up to 420 px, then
+   scrolled down */
+.code-view { position: fixed; inset: auto; box-sizing: border-box; width: min(560px, calc(100vw - 16px)); max-height: min(420px, calc(100vh - 64px)); margin: 0; padding: 0; border: 0; border-radius: 10px; background: var(--color-menu); color: var(--color-screen-ink); box-shadow: var(--shadow-menu); overflow: hidden; flex-direction: column; }
+.code-view:popover-open { display: flex; }
+.code-view .script-editor { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.code-view .script-editor .cm-content { padding-bottom: 10px; }
+/* where the script editor wraps (embedded, or where the code is a popover: editor.js wrap), a wrapped line's rest
+   stands 4 ch in from where the line starts, past a chain's own 2: the calls still read down the left as a chain */
+.script-editor .cm-lineWrapping .cm-line { padding-left: calc(6px + 4ch); text-indent: -4ch; }
+.code-view .code-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 0; padding: 6px 8px; border-top: 1px solid var(--color-screen-rule); color: var(--color-screen-muted); font-size: 12px; }
+.code-view .code-copy { height: 26px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: var(--color-screen-hover); color: var(--color-screen-bright); font: inherit; cursor: pointer; }
+.head-end :is(.icon-button, .embed-save, .before):hover:not(:disabled, [aria-disabled="true"]) { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.head-end :is(.icon-button, .embed-save, .before):disabled { opacity: .35; }
+.head-end :is(.icon-button, .embed-save, .before):focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+/* what the field finds, under it (menus.js findOpen), laid as the page's menus are (menu.js: .menu, .menu-row), one
+   family: their ground, corners, shadow and inset, a row as tall, its icon in their column, its words where theirs
+   are; a row an edit, its name and its values, what it does its title; its groups unnamed, a hairline between them, as
+   a menu's sections; the lit one in the menus' choice */
+.edits-found { position: fixed; inset: auto; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--color-menu); color: var(--color-screen-soft); box-shadow: var(--shadow-menu); font-size: 12.5px; }
+/* (at its top a search, the keys in it as the list opens, typed in to narrow the rows: a field one tells from a row at
+   a glance, as a design app's search is, a well a shade under the list's ground (a row lit is a shade over it), a
+   magnifier before the words, a clear button once something is typed, a ring in the accent while the keys are in it,
+   a hairline under its area. Under it the rows, scrolled within where the frame cuts them short, its edges cued:
+   menu.js cue) */
+.edits-found:popover-open { display: flex; flex-direction: column; }
+.found-field { position: relative; flex: none; padding: 6px; border-bottom: 1px solid var(--color-screen-rule); }
+.found-field > svg { position: absolute; top: 50%; left: 15px; width: 14px; height: 14px; translate: 0 -50%; color: var(--color-screen-muted); pointer-events: none; }
+.found-search { display: block; box-sizing: border-box; width: 100%; height: 30px; margin: 0; padding: 0 32px 0 30px; border: 0; border-radius: 6px; background: var(--color-screen-well); color: var(--color-screen-ink); font: inherit; outline: none; }
+.found-search::placeholder { color: var(--color-screen-muted); }
+.found-search::-webkit-search-cancel-button { display: none; }
+.found-search:focus { box-shadow: inset 0 0 0 1px var(--color-screen-accent); }
+.found-clear { position: absolute; top: 50%; right: 10px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--color-screen-muted); translate: 0 -50%; }
+.found-clear:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.found-clear[hidden] { display: none; }
+.found-clear svg { width: 14px; height: 14px; }
+.found-list { min-height: 0; padding: 6px; overflow: hidden auto; }
+.found-group:not([data-sub]) + .found-group:not([data-sub]) { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--color-screen-rule); }
+/* (a section's small head, the menus' own (menu-group): Suggested, Recipes; the first one's nearer the search) */
+.found-head.menu-group { margin: 6px 10px 4px; }
+.found-group:first-of-type > .found-head.menu-group { margin-top: 2px; }
+.found-row { display: grid; grid-template-columns: 16px minmax(0, max-content) minmax(0, 1fr); align-items: center; gap: 6px; min-height: 28px; padding: 0 10px 0 6px; border-radius: 6px; color: var(--color-screen-ink); cursor: pointer; }
+.found-row > svg:first-child { width: 15px; height: 15px; color: var(--color-screen-muted); }
+.found-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found-name strong { font-weight: 400; }
+/* (its hint, as a menu row's keys are: at its right end in the quiet ink, the value it is made with, a recipe's count
+   of edits (none on a row that opens a submenu: its chevron alone); 12em at most, about half the list's width, cut there with an ellipsis, the whole of it then in the
+   row's tooltip: menu.js hinted. The name is never cut while it shows: the name's column is as wide as the name, the
+   hint taking what is left; left less than 2em, as a narrow column leaves it, the hint not shown (data-tight), the
+   tooltip holding it; and a name wider than its row alone cut with an ellipsis, whole in the tooltip too) */
+.found-hint { display: flex; align-items: center; justify-self: end; gap: 4px; min-width: 0; max-width: min(12em, 100%); margin-left: 12px; color: var(--color-screen-muted); font-variant-numeric: tabular-nums; }
+.found-hint > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-tight] :is(.menu-keys, .found-hint > span) { visibility: hidden; }
+.found-row[aria-selected="true"] { background: var(--color-menu-select); color: var(--color-menu-select-ink); }
+.found-row[aria-selected="true"] :is(.found-hint, svg) { color: inherit; }
+/* (its value dragged across: the pointer across, a line in the accent at its foot as far along as the value is in its
+   setting's range, as Play's line shows the speed: menus.js findHold; a finger's drag across is the row's) */
+.found-row { touch-action: pan-y; }
+/* (each value a drag sets says so under the pointer, as a slider's thumb does) */
+.found-value[data-drags] { cursor: ew-resize; }
+.found-row[data-held] { background: linear-gradient(var(--color-screen-accent) 0 0) 0 100% / calc(var(--along) * 100%) 2px no-repeat, var(--color-menu-select); cursor: ew-resize; }
+.found-row[aria-disabled="true"] { opacity: .4; cursor: default; }
+.found-none { margin: 8px 10px; }
+/* a kind's row (and Recipes') a chevron at its right end, as a menu's row with a submenu; its edits beside the
+   list, a submenu of their own (placed by menus.js placeSub); in a phone's frame in the list's place, the first level
+   gone, a way back over them, the kind's name */
+.found-more { width: 14px; height: 14px; color: var(--color-screen-muted); }
+.found-back { display: none; }
+.found-group[data-sub] { position: fixed; left: var(--sub-x); top: var(--sub-y); width: var(--sub-w); max-height: var(--sub-h); margin: 0; padding: 6px; overflow: hidden auto; border: 0; border-radius: 10px; background: var(--color-menu); box-shadow: var(--shadow-menu); }
+@media (max-width: 640px) {
+  .found-group[data-sub] { position: static; width: auto; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .edits-found[data-kind] .found-group:not([data-sub]) { display: none; }
+  .found-group[data-sub] > .found-back { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 28px; margin-bottom: 2px; padding: 0 8px 0 4px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-muted); font: inherit; text-align: left; }
+  .found-back svg { width: 15px; height: 15px; }
+}
+/* an edit's settings, dropping from it, one shape with it, as the old widget's pill and its menu were (menus.js
+   openStep): over the edit its tab, as wide and as tall (placed: --tab-x, --tab-w, --tab-h), an edit's top corners,
+   on the settings' ground, the edit pressed; joined under it the body: what it does in the quiet ink, the settings as an
+   edit's card has them (settings.js), Remove at their foot past a hairline. One shadow round the two, the menus' own as
+   a filter (a box's own would rule a line where they meet); the tab seen only, a press on it the edit's under it. The
+   body's corner the tab stands on squared (`join`); as tall as the frame leaves (--room), scrolled within */
+.step-settings { position: fixed; inset: auto; display: none; flex-direction: column; align-items: flex-start; margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: var(--color-screen-soft); filter: var(--filter-menu); pointer-events: none; }
+.step-settings:popover-open { display: flex; }
+.step-tab { display: flex; flex: none; align-items: center; gap: 6px; box-sizing: border-box; width: var(--tab-w); height: var(--tab-h); margin: 0 0 0 var(--tab-x, 0px); padding: 0 10px; overflow: hidden; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--color-menu); color: var(--color-screen-bright); font: var(--text-sm) var(--font-mono); white-space: nowrap; }
+.step-body { display: grid; gap: 8px; align-self: stretch; max-height: var(--room); padding: 10px 12px 4px; overflow: auto; border-radius: 10px; background: var(--color-menu); pointer-events: auto; }
+.step-settings[data-join="left"] .step-body { border-top-left-radius: 0; }
+.step-settings[data-join="right"] .step-body { border-top-right-radius: 0; }
+.step-about { margin: 0; color: var(--color-screen-muted); font-size: 11.5px; line-height: 1.35; }
+.step-settings .params { padding: 0; }
+/* (one with no settings: what it does, then Bypass and Remove, side by side, each half the foot; Bypass pressed while the
+   edit is off, lit as a pressed key is) */
+.step-settings-body:has(> .params.none) { display: none; }
+.step-foot { display: flex; gap: 2px; margin: 0 -12px; padding: 4px 6px 0; border-top: 1px solid var(--color-screen-rule); }
+:is(.step-bypass, .step-remove) { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--color-screen-soft); font: 11.5px var(--font-body); text-align: center; white-space: nowrap; }
+:is(.step-bypass, .step-remove) svg { flex: none; width: 15px; height: 15px; }
+:is(.step-bypass, .step-remove):hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.step-bypass[aria-pressed="true"] { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+/* (Remove takes the edit away: in red, the one colour for an act that takes something away; hints are the accent's) */
+.step-remove, .step-remove:hover { color: var(--color-screen-error); }
+:is(.step-bypass, .step-remove):focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+/* before the level, what kind of sound it is, where the chain has the row over the picture (?ui= edits chain): as the
+   level's words are, pressed as it is (a menu of what it shows), and gone where it goes */
+.status .bar-kind { position: relative; flex: 0 1 auto; align-self: baseline; min-width: 0; margin-left: 4px; padding: 0 3px; overflow: hidden; border: 0; border-radius: 4px; background: none; color: var(--color-screen-muted); font: 11px/16px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.status .bar-kind:hover { background: var(--color-screen-hover); color: var(--color-screen-bright); }
+.status .bar-kind:focus-visible { outline: 2px solid var(--color-screen-accent); outline-offset: -2px; }
+.status-main:has(.message-words:not(:empty)) .bar-kind { display: none; }
+@container bar (max-width: 479px) { .status .bar-kind { display: none; } }
+/* embedded, what the sound is and its level at the bar's right, by the rate and the channels, one row of figures as
+   far apart as those are (kind, level, rate, channels); the left the transport, the time, its length, the loop, and the
+   message where it was. The level's words at its right end, so what it reads, changing, moves nothing after it */
+html.embed .status-main::after { content: ''; order: 1; margin-left: auto; }
+html.embed .status-main > :is(.bar-kind, .readout, .heard) { order: 2; }
+/* in groups, a thin bar between each and the next, as the chain's (kind | level | rate channels | view's switch), as
+   much room each side of each bar (--sep, from the words' edges and the switch's icon, 3 px inside its button),
+   laid in the room between, so no button's ground
+   under the hand takes it. The level as wide as what it reads, so its room is even too: a selection's reading, wider
+   or narrower, moves the kind */
+html.embed .status { --sep: 10px; }
+html.embed .status .readout { min-width: 0; margin-left: calc(2 * var(--sep) + 1px - 12px); }
+html.embed .status .facts { padding-left: calc(2 * var(--sep) + 1px - 3px); }
+html.embed .status .facts .embed-view { position: relative; margin-left: calc(var(--sep) + 1px - 3px); }
+html.embed .status :is(.bar-kind + .readout, .facts, .facts .embed-view)::before { content: ''; position: absolute; top: 50%; width: 1px; height: 1.15em; translate: 0 -50%; background: currentColor; opacity: .4; pointer-events: none; }
+html.embed .status .bar-kind + .readout::before { left: calc(var(--reach) - var(--sep) - 1px); }
+html.embed .status .facts::before { left: calc(var(--sep) - 3px); }
+html.embed .status .facts .embed-view::before { left: calc(3px - var(--sep) - 1px); }
+/* under the hand a ground as tall as a step of the chain's over it (--cell), out past the words as far as the room to
+   the bars leaves (--reach: 2 px short of a bar, as a step's ground is of the chain's) and, between the rate and the
+   channels, to the middle of the room between the two; the site's owner, 30 Nov: "The widget status hover has super
+   short hover style, compared to pipeline" (a line tall, 3 px out, till then). Laid in padding its margin takes back,
+   so nothing in the bar moves and the words keep their baseline (28 px: the chain's --cell, its own) */
+html.embed .status { --reach: calc(var(--sep) - 2px); }
+html.embed .status :is(.bar-kind, .readout, .fact) { --lift: calc((28px - 1lh) / 2); }
+html.embed .status :is(.bar-kind, .readout, .fact) { border-radius: var(--radius-sm); padding-block: var(--lift); margin-block: calc(-1 * var(--lift)); }
+html.embed .status .bar-kind { padding-inline: var(--reach); margin-inline: calc(4px + 3px - var(--reach)) calc(3px - var(--reach)); }
+html.embed .status .readout { padding-inline: var(--reach); margin-inline: calc(2 * var(--sep) + 1px - 12px + 3px - var(--reach)) calc(3px - var(--reach)); }
+html.embed .status .fact { padding-inline: 5px; margin-inline: -5px; }
+html.embed .status .fact:first-child { padding-left: var(--reach); margin-left: calc(-1 * var(--reach)); }
+html.embed .status .fact:has(+ .embed-view) { padding-right: var(--reach); margin-right: calc(-1 * var(--reach)); }
+html.embed .status .facts .embed-view { padding-inline: var(--reach); margin-inline: calc(var(--sep) + 1px - var(--reach)) calc(-1 * var(--reach)); }
+html.embed .status .facts .embed-view::before { left: calc(var(--reach) - var(--sep) - 1px); }
+/* a row too narrow for the name and the chain (a tablet's upright, a phone's): the chain on a row of its own under the
+   name, no bar before it, its first word on the name's line. The name and the row's right end stay on one line, the
+   name giving way to an ellipsis where they do not fit (as wide as its words where there is room, else what is left,
+   as the field is sized), so the right end never parts */
+@container bar (max-width: 760px) {
+  .view-head:has(> .embed-chain) { flex-wrap: wrap; row-gap: 0; }
+  .view-head > .embed-chain { order: 1; flex-basis: 100%; margin-left: -10px; }
+  .embed-chain::before { display: none; }
+  .view-head > .embed-sound:has(~ .embed-chain) { flex: 1 1 0; max-width: max-content; }
+}
+/* a page of its own (View › Edit chain): the tabs and the row's right end on one line, the chain on a row of its own
+   under them, no bar before it */
+html:not(.embed) .view-head:has(> .embed-chain) { flex-wrap: wrap; align-items: center; row-gap: 0; }
+html:not(.embed) .view-head > .files { order: -1; }
+html:not(.embed) .view-head > .embed-chain { order: 1; flex-basis: 100%; }
+html:not(.embed) .embed-chain::before { display: none; }
+html:not(.embed) .panes:has(> .view-head > .embed-chain) > .side-head { align-items: flex-start; }
+/* the page's own ground (background, its colour read off the page by embed.js): the slab in it, no corners, the
+   picture's edges fading into it */
+html.embed[data-ground] .app .panes { background: var(--ground); border-radius: 0; }
+/* and with no slab's edge to keep off, the bar starts at the frame's: the play button under the sound's name */
+html.embed[data-ground] .app .panes > .status { padding-left: 0; }
+html.embed[data-ground] .plot .fade { background: var(--ground); }
+/* there its words are the page's, one ink: the slab's greys, made to step back on the slab, read on a page's ground as
+   words half gone, so each (a name, a figure, a label of the picture's, an icon) is the ink the time is; what is off
+   stays dimmed. The way to the repl, with no brighter ink to take, takes a ground under the hand as the others do */
+html.embed[data-ground] :is(.view-head, .view-slab, .status) { --color-screen-soft: var(--color-screen-ink); --color-screen-muted: var(--color-screen-ink); --color-screen-line-number: var(--color-screen-ink); }
+/* but an edit's values in the chain: the soft ink still, as its tab has them while its settings are open, so what a
+   press sets reads apart from the name, at rest, under the hand and focused */
+html.embed[data-ground] { --values-ink: var(--color-screen-soft); }
+html.embed[data-ground] .embed-chain .chain-edit:not([data-off], [data-failed]) .edit-values { color: var(--values-ink); }
+html.embed[data-ground] .embed-open:hover { background: var(--color-screen-hover); }
+/* Embedded, the script is marked as a page marks its code: what is called, audio and its methods, in the accent, over
+   the theme's own colour for a call; every other word as the theme has it. The screen and the paper are greys alone,
+   and on a page a script all in greys read as not marked at all (the owner, 24 Nov: "not active syntax color - needs
+   to be there") */
+html.embed .cm-content :is(.syntax-call, .syntax-alias) { color: var(--color-screen-accent); }
+/* and in one face at two sizes, where the page asks (?ui= font sans): the display's, the time's own. Its words (the
+   sound's name, the edits, the bar's small words and figures, each digit as wide as another still) at the tokens' text
+   size, as a page sets what is read; the picture's labels, its times and its values, small, as a figure's axis is set
+   under a page's text; the large time stays large, the script keeps the mono (its size below). (The labels' size registered as a
+   length, so the picture, which reads it, reads it in px) */
+@property --font-size-label { syntax: '<length>'; inherits: true; initial-value: 10px; }
+html[data-font="sans"] { --font-size-label: 11px; }
+/* (the script, the mono still, at the tokens' small text's, 13 px, as a page sets its code: beside words of 16 px the
+   skin's 11 read as small print. The owner, 24 Nov: "default fonts there for code are small") */
+html[data-font="sans"] .cm-editor { font-size: var(--text-sm); }
+html[data-font="sans"] :is(.view-head, .view-slab, .status, .step-settings, .edits-found) { --font-mono: var(--font-display); }
+html[data-font="sans"] :is(.embed-sound, .embed-chain, .step-tab, .head-end :is(.embed-save, .before), .embed-open, .status :is(.message, .facts, .readout, .heard, .bar-kind)) { font-size: var(--text-md); }
+/* (what the field finds, as the field is set: an edit's name at the words' size, what it does and its group's name at
+   the tokens' small text's; an edit's settings so too: its tab, the edit, at the words' size, all under it, what it
+   does, its settings' names, values and choices, and Remove, at the small text's) */
+html[data-font="sans"] .edits-found { font-size: var(--text-md); }
+html[data-font="sans"] .edits-found :is(.found-hint, .found-back) { font-size: var(--text-sm); }
+/* (and the page's menus, the sound's name's among them, as the field's list is: one family, a row's words at the text
+   size, its hints at the small text's, a row as tall for both, the face the same) */
+html[data-font="sans"] .menubar-list { --font-mono: var(--font-display); }
+html[data-font="sans"] .menubar-list .menu-row { font-size: var(--text-md); }
+html[data-font="sans"] .menubar-list :is(.menu-keys, .menu-keys.menu-hint, .menu-about) { font-size: var(--text-sm); }
+html[data-font="sans"] :is(.menubar-list .menu-row, .found-row) { min-height: 32px; }
+/* (the palette's rows as tall as a menu's are in the mono face, 28 px: a palette is denser than a menu, and so a frame
+   as low as the home's at 1024 by 768 leaves room for half the longest section, 27 edits, in a column) */
+html[data-font="sans"] .step-body :is(.step-about, .param label, .param output, .choices button, .step-more, .step-more span, .step-bypass, .step-remove) { font-size: var(--text-sm); }
+/* the frame as wide as the page (?ui= inset, a length, or two: --inset its left side's, --inset-end its right's,
+   the same where one is given): the picture from side to side of it; over and under it the sound's name, the way
+   to the repl and the bar, standing in from its sides as far as the page's text does, the first mark of each on
+   that line and the last on the other (a button's own room about its mark taken back, never past the frame's edge) */
+html.embed[data-inset] .app .panes > :is(.view-head, .status) { padding-inline: var(--inset) var(--inset-end); }
+html.embed[data-inset] .app .status-end { padding-right: 0; }
+/* the room under the picture the page gives (?ui= foot), from the picture's foot to the frame's; the bar's time in the
+   middle of all under the grid's last line, the strip of times counted in: padded at its foot by that strip (--strip,
+   editor.js underGrid), its parts centred in what is left; the picture takes the rest */
+html.embed[data-foot] .app .panes > .status { min-height: max(60px, var(--under)); padding-bottom: var(--strip, 0px); }
+html.embed[data-inset] .view { margin-left: 0; }
+html.embed[data-inset] .embed-sound { margin-left: calc(-1 * min(8px, var(--inset))); }
+html.embed[data-inset] .embed-open { margin-right: calc(-1 * min(6px, var(--inset-end))); }
+html.embed[data-inset]:is(:not([data-controls]), [data-controls~="play"]) .status-main > .deck-slot:first-of-type { margin-left: calc(-1 * min(17px, var(--inset))); }
+html.embed[data-inset]:is(:not([data-controls]), [data-controls~="history"]):not([data-controls~="save"]) .status .history { margin-right: calc(-1 * min(5px, var(--inset-end))); }
+html.embed[data-inset][data-controls~="save"] .status .embed-save { margin-right: calc(-1 * min(5px, var(--inset-end))); }
+/* (the row over the picture's right end, with the edits the chain and no way to the repl after it: the save's word on the line) */
+html.embed[data-inset][data-controls~="save"]:not([data-controls~="link"]) .head-end .embed-save { margin-right: calc(-1 * min(8px, var(--inset-end))); }
+/* the parts the page shows (?controls=, index.html), each by its name; without the list, all but the files' buttons,
+   the view's switch and a selection's fork (takes started there: an editor's, not a figure's). A level word (level, peak, rms, loudness) shows the readout, reading that. Record left out, its slot
+   goes with it, back while a render runs for its Stop. A band's look, the dropdown of how it draws, only where named
+   (look): view is a switch between the waveform and the spectrogram, among the facts. A take recording, Record is its
+   Stop where Record is named; where not, Play is (a stop sign: config.js PLAY_STOPS), Record's slot staying out (started
+   from the sound's menu, there is a way to stop it, and one only). What the engine is doing (an edit
+   applied, a sound decoding: the message's `working`) is said in the readouts' place, the message named or not: what
+   was done and what went wrong only where `message` is */
+html.embed[data-controls]:not([data-controls~="play"]) .panes .play,
+html.embed[data-controls]:not([data-controls~="record"]) .panes .record,
+html.embed[data-controls]:not([data-controls~="record"]) .panes .deck-slot:has(> .busy[inert]),
+html.embed[data-controls]:not([data-controls~="loop"]) .panes .loop,
+html.embed[data-controls]:not([data-controls~="clock"]) .panes .clock,
+html.embed[data-controls]:not([data-controls~="history"]) .panes .history,
+html.embed[data-controls]:not([data-controls~="message"]) .panes .message:not(.working),
+html.embed[data-controls]:not([data-controls~="heard"]) .panes .heard,
+html.embed[data-controls]:not([data-controls~="level"]):not([data-controls~="peak"]):not([data-controls~="rms"]):not([data-controls~="loudness"]) .panes .readout,
+html.embed[data-controls]:not([data-controls~="rate"]) .panes .fact[popovertarget="rate-menu"],
+html.embed[data-controls]:not([data-controls~="channels"]) .panes .fact[popovertarget="channels-menu"],
+html.embed[data-controls]:not([data-controls~="depth"]) .panes .fact[popovertarget="depth-menu"],
+html.embed[data-controls]:not([data-controls~="before"]) .panes .before,
+html.embed[data-controls]:not([data-controls~="link"]) .embed-open,
+html.embed[data-controls]:not([data-controls~="name"]) .embed-open .embed-name,
+html.embed:not([data-controls~="sound"]) .embed-sound,
+html.embed:not([data-controls~="open"]) .embed-open-file,
+html.embed:not([data-controls~="save"]) .embed-save,
+html.embed:not([data-controls~="view"]) .embed-view,
+html.embed:not([data-controls~="fork"]) .plot .fork,
+html.embed[data-controls]:not([data-controls~="look"]) .panes :is(.lane-look, .layer-look) { display: none; }
+/* a readout or a fact the page names stays where the whole editor's bar, its clock in it, would make room: from 480px
+   wide, as long as no message is in its place */
+@container bar (min-width: 480px) {
+  html.embed:is([data-controls~="level"], [data-controls~="peak"], [data-controls~="rms"], [data-controls~="loudness"]) .panes .status-main:not(:has(.message-words:not(:empty))) .readout { display: flex; }
+  html.embed:is([data-controls~="rate"], [data-controls~="channels"], [data-controls~="depth"], [data-controls~="view"]) .panes .facts { display: flex; }
+}
+@media (max-width: 640px) {
+  html.embed .app .panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(96px, 1fr) auto auto; }
+  html.embed .app .panes > .view-head { grid-area: 1 / 1; }
+  html.embed .app .panes > .view-slab { grid-area: 2 / 1; }
+  html.embed .app .panes > .status { grid-area: 3 / 1; grid-template-columns: minmax(0, 1fr) auto; }
+  html.embed .app :is(.status-main, .status-end) { padding-right: 0; }
+  html.embed .app .panes > .side-slab { position: relative; z-index: auto; grid-area: 4 / 1; inset: auto; width: auto; max-width: none; height: 45dvh; border-radius: 0; background: var(--color-side); box-shadow: none; border-top: 1px solid var(--color-screen-rule); }
+}
+@media (min-width: 641px) and (max-height: 520px) {
+  html.embed .app .panes > .side-slab { position: relative; z-index: auto; grid-area: 2 / 2; inset: auto; width: var(--panel); max-width: 60vw; height: auto; border-radius: 0; background: var(--color-side); box-shadow: none; }
+  html.embed .app .panes:not([data-side="none"]) > .view-slab { grid-column: 1; }
+  html.embed .app .panel-edge { display: block; }
+  html.embed .app .panes[data-side="open"] .facts { width: calc(min(var(--panel), 60vw) - 20px); }
+}

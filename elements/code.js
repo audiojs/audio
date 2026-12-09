@@ -9,27 +9,27 @@
 //
 // The <pre> is the text where scripts don't run, and for a search engine; a page may hide it till the element is
 // defined (`audio-code:not(:defined) > pre { visibility: hidden }`). Where scripts run, the element draws the text as
-// the editor does: its lines numbered, its words coloured by the editor's own reading of them (repl/syntax.js over the
-// parser's tree, by the rules of repl/script.js LOOKS, in the skin's colours, repl/skin.css), the same box the editor
-// will fill. The script editor itself (repl/script.js: CodeMirror, the largest module the editor has) takes its place
+// the editor does: its lines numbered, its words coloured by the editor's own reading of them (app/syntax.js over the
+// parser's tree, by the rules of app/script.js LOOKS, in the skin's colours, app/skin.css), the same box the editor
+// will fill. The script editor itself (app/script.js: CodeMirror, the largest module the editor has) takes its place
 // once a reader reaches for it, the pointer over it, a press on it or the keys in it, a caret where the press was; so
 // a page of code blocks loads no CodeMirror for a reader who only reads them. `readonly`: never; the text stays
 // coloured and selectable.
 //
 // el.value, the text; set, the whole of it replaced, one step undo takes back, no event. An `input` event each time the
 // reader changes it. el.focus() puts the keys in it. Running the script and playing its sound are not its job: they
-// are its sound's, the <audio-sound> it is in or its `for` names (sound.js), whose script it then is. With one, a file's
+// are its sound's, the <audio-clip> it is in or its `for` names (clip.js), whose script it then is. With one, a file's
 // name typed in audio('…') is completed from the sound's files, a plugin's parameters are shown from its engine, and
 // ⌘↵ plays it, ⌘S saves it.
 //
 // Its look is the editor's, set by custom properties a page may set on the element: --color-screen (its ground),
-// --color-screen-ink, --color-screen-line-number, --color-syntax-<word> (repl/skin.css), --font-mono,
+// --color-screen-ink, --color-screen-line-number, --color-syntax-<word> (app/skin.css), --font-mono,
 // --font-size-code. The skin's own values come in a cascade layer of their own (`audio`), on the root: any value the
 // page sets wins over them, whatever its order, and CodeMirror's completions, drawn in the page's body, read them too.
 // A page with colours of its own for the words marks its root data-worn, as a theme worn in the editor does (theme.js
 // wear): the skin's own for them leave, and a word the page gives no colour takes the text's.
-import editor, { LOOKS, marked } from '../repl/script.js'
-import words from '../repl/syntax.js'
+import editor, { LOOKS, marked } from '../app/script.js'
+import words from '../app/syntax.js'
 import { parser } from '../assets/lezer.js'
 import { soundOf } from './part.js'
 
@@ -50,7 +50,7 @@ const STATIC = ':where(audio-code > .cm-editor[data-static])'
 // the pane it fills)
 const [TOP] = LOOKS.slab['.cm-content'].padding.split(' ')
 const CSS = `
-@import url("${new URL('../repl/skin.css', import.meta.url)}") layer(audio);
+@import url("${new URL('../app/skin.css', import.meta.url)}") layer(audio);
 /* the skin's colour scheme is the editor's page's, not this one's */
 @layer audio { :root { color-scheme: revert-layer; } }
 :where(audio-code) { display: block; position: relative; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-screen); color: var(--color-screen-ink); }

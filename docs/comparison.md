@@ -2,7 +2,7 @@
 
 A landscape of audio tools across the web, Python, CLI, and desktop. The goal: help you pick the right tool for the job — including, often, *not* `audio`.
 
-`audio` occupies a specific niche: **a non-destructive audio workstation library for JavaScript runtimes (Node, Deno, Bun, browsers)**. Decode, edit, analyze, encode, play, record — chainable API + CLI, nothing to compile: 155.5 KB gzipped in a page (the whole library minified; codecs, plugins and compare load on first use), 16.6 MB installed in Node with every codec and plugin (2.15.1).
+`audio` occupies a specific niche: **a non-destructive audio workstation library for JavaScript runtimes (Node, Deno, Bun, browsers)**. Decode, edit, analyze, encode, play, record — chainable API + CLI, nothing to compile: 157.5 KB gzipped in a page (the whole library minified; codecs, plugins and compare load on first use), 16.6 MB installed in Node with every codec and plugin (2.15.1).
 
 `audio` is part of the [audiojs](https://github.com/audiojs) ecosystem — a constellation of small focused packages (`@audio/decode`, `@audio/encode`, `@audio/speaker`, `@audio/mic`, `@audio/filter`, `@audio/dynamics`, `@audio/denoise`, `wavearea`, ...) that together cover most JS audio needs. `audio` itself composes many of them into a unified workstation.
 
@@ -79,7 +79,7 @@ Cells contain method/op names where supported, `—` if absent. For `audio`, pla
 | Tremolo | `tremolo()` | — | — | — | — | — | `tremolo` | `tremolo` | Tremolo | — |
 | Vibrato | `vibrato()` | — | — | — | — | — | (via `bend`) | `vibrato` | — | — |
 | Stereo widen / image | `widener()`, `haas()`, `midside()`, `surround()`, `crossfeed()` | — | — | — | — | — | `oops`, `earwax` | `stereotools`, `stereowiden`, `crossfeed`, `bs2b` | (plugin) | `crossoverFilter` |
-| HRTF / binaural | — | — | — | — | — | — | — | `sofalizer`, `headphone` | (plugin) | `interpolateHRTF` |
+| HRTF / binaural | partial: `@audio/spatial-binaural` (spherical-head model, azimuth only, no measured HRTFs) | — | — | — | — | — | — | `sofalizer`, `headphone` | (plugin) | `interpolateHRTF` |
 | **Restoration** | | | | | | | | | | |
 | Denoise | `specsub()`, `wiener()`, `omlsa()`, `dehum()`, `dereverb()` | — | — | — | — | — | `noisered`, `noiseprof` | `afftdn`, `arnndn`, `anlmdn` | Noise Reduction | `wdenoise` |
 | Declick | `declick()`, `decrackle()` | — | — | — | `ClickDetector` | — | — | `adeclick` | Click Removal | manual |
@@ -131,9 +131,31 @@ Cells contain method/op names where supported, `—` if absent. For `audio`, pla
 | Macros / batch | CLI macro | scripts | scripts | shell + scripts | scripts + extractor profiles | Python scripts | shell scripts | filter graph | Audacity Macros | scripts / Live Editor |
 | **Misc** | | | | | | | | | | |
 | Performance | measured — [§ Performance](#performance) | slow (shells out to ffmpeg) | numpy-fast | native | native | native | native | native | n/a | native |
-| Bundle size | 155.5 KB gz, minified; codecs and plugins on first use | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Bundle size | 157.5 KB gz, minified; codecs and plugins on first use | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | Last release | active | active | active | active | active | active | 2015 | active | active | active |
 | Integrations | Wavearea, audiojs ecosystem | FFmpeg | scikit-learn, torchaudio, numpy | PureData, MaxMSP, Python, JS | TensorFlow, Gaia, essentia.js | TensorFlow, PyTorch, JUCE plugins | shell, FFmpeg | LADSPA/LV2, ffmpeg.wasm | VST/AU/LV2 plugins | Simulink, Deep Learning Toolbox |
+
+---
+
+## What each gives that audio does not
+
+The matrix lists what `audio` does and who else does it. This is the other side: what each tool does that `audio` has no equivalent for, each from the tool's own documentation (read 2026-11-28), with what `audio` has in its place. Not exhaustive: where one of these is the job, that tool is the one to pick.
+
+| Tool | It gives | In `audio` | Source |
+|---|---|---|---|
+| **pydub** | A Python object for a sound (`AudioSegment`); WAV read and written in pure Python, other formats through ffmpeg or libav | not a Python library | <https://github.com/jiaaro/pydub> |
+| **librosa** | Dynamic time warping, to align one sequence to another (`librosa.sequence.dtw`) | none | <https://github.com/librosa/librosa/blob/main/librosa/sequence.py> |
+| **aubio** | A C library to link into a native program, written for real time "with as low delay as possible"; its arrays are NumPy arrays in Python | JavaScript and WebAssembly only | <https://aubio.org/> |
+| **essentia** | Pre-trained models for music: genre by Discogs' styles (400 and 519 classes), danceability, embeddings | sound classes by YAMNet (`@audio/neural-tag`); none of these | <https://essentia.upf.edu/models.html> |
+| **Pedalboard** | Python with the interpreter's lock released: effects on several cores from one process, and in `tf.data` pipelines | not a Python library | <https://spotify.github.io/pedalboard/> |
+| **SoX** | Reads and writes Sun AU, Sound Blaster VOC, NIST SPHERE, Amiga 8SVX, Macintosh HCOM, HTK and Dialogic/OKI VOX files | no codec for these | <https://linux.die.net/man/7/soxformat> |
+| **FFmpeg** | Video: decoding, encoding, filtering and muxing the pictures with the sound | reads the sound out of a video file and leaves the pictures | <https://ffmpeg.org/about.html> |
+| **FFmpeg** | Network protocols, read and written: RTMP, RTSP, RTP, SRT, Icecast and others | none | <https://ffmpeg.org/ffmpeg-protocols.html> |
+| **FFmpeg** | Hardware-accelerated decoding (`-hwaccel`) | none | <https://ffmpeg.org/ffmpeg.html> |
+| **FFmpeg** | Binaural rendering through measured HRTFs in SOFA files (`sofalizer`) | a spherical-head panner, azimuth only, no measured HRTFs (`@audio/spatial-binaural`) | <https://ffmpeg.org/ffmpeg-filters.html#sofalizer> |
+| **Audacity** | Nyquist, a Lisp-based language for sound synthesis and analysis, to write effects in | effects written in JavaScript (`audio.op`) | <https://manual.audacityteam.org/man/nyquist.html> |
+| **Audacity** | A desktop application, with installers for Windows, macOS and Linux | an editor in the browser; a Mac app, not released | <https://www.audacityteam.org/download/> |
+| **MATLAB Audio Toolbox** | Psychoacoustic metrics: perceived loudness (ISO 532-1/2), sharpness, roughness and fluctuation strength | loudness by ITU-R BS.1770 and EBU R 128 (`@audio/loudness`); none of these | <https://www.mathworks.com/help/audio/psychoacoustics.html> |
 
 ---
 
@@ -245,5 +267,5 @@ Reading the numbers honestly:
 
 - **Time-to-first-sample** — `audio` plays during decode; native CLIs render then play
 - **Amortized analysis** — the index makes the 2nd..Nth stat/waveform query ~free; CLI tools re-decode per query
-- **Bundle size** — `audio` 155.5 KB gz in a page, codecs on first use, vs ffmpeg.wasm ~25 MiB
+- **Bundle size** — `audio` 157.5 KB gz in a page, codecs on first use, vs ffmpeg.wasm ~25 MiB
 - **Cold-start in browser** — no install, no native binary, no subprocess

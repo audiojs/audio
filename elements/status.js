@@ -1,4 +1,4 @@
-// <audio-status>: what its sound does, said as it does it (part.js): Decoding 40%, Applying auto 3.2s; and what went
+// <audio-status>: what its sound does, said as it does it (part.js): Decoding 40%, Applying enhance 3.2s; and what went
 // wrong, where its script or a file fails (data-error). A live region: a screen reader hears it. Empty at rest.
 import { Part } from './part.js'
 

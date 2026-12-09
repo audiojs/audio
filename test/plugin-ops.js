@@ -1084,7 +1084,7 @@ test('a range on chosen channels: the others bit for bit at its edges too; the c
 test('an op prepared ahead on a channel the sound lacks: the message every op gives', async () => {
   let x = tone(440, 0.1, 0.4)
   await audio.use('declip')
-  for (let [name, f, chs, channel] of [['declip', a => a.declip({ channel: [0, 1] }), 1, 1], ['auto', a => a.auto({ channel: [0, 1] }), 1, 1], ['dereverb', a => a.dereverb({ channel: [0, 1] }), 1, 1], ['declip', a => a.declip({ channel: 2 }), 2, 2]]) {
+  for (let [name, f, chs, channel] of [['declip', a => a.declip({ channel: [0, 1] }), 1, 1], ['enhance', a => a.enhance({ channel: [0, 1] }), 1, 1], ['dereverb', a => a.dereverb({ channel: [0, 1] }), 1, 1], ['declip', a => a.declip({ channel: 2 }), 2, 2]]) {
     let err = await f(audio.from(Array.from({ length: chs }, () => x.slice()), { sampleRate: SR })).read().then(() => null, e => e)
     is(err?.message, `channel ${channel}: the audio has ${chs} channel${chs === 1 ? '' : 's'}`, `${name} on ${chs}: channel ${channel}`)
   }

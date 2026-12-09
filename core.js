@@ -91,7 +91,7 @@ export default function audio(source, opts = {}) {
     }
     let loading = instances.filter(s => !s.decoded)
     if (loading.length) {
-      first.ready = Promise.all(loading.map(s => s.ready)).then(() => { delete first.then; delete first.catch; return true })
+      first.ready = Promise.all(loading.map(s => s.ready)).then(() => { unthen(first); return true })
       first.ready.catch(e => emit(first, 'error', e))
       makeThenable(first)
     }
@@ -104,7 +104,7 @@ export default function audio(source, opts = {}) {
     let a = audio.from(source, opts)
     // awaited, its pages are within the budget
     if (a._.storing) {
-      a.ready = a._.storing.then(() => { delete a.then; delete a.catch; return true })
+      a.ready = a._.storing.then(() => { unthen(a); return true })
       a.ready.catch(() => {})
       makeThenable(a)
     }
@@ -156,7 +156,7 @@ export default function audio(source, opts = {}) {
       a.decoded = true
       notify()
       audio.evict?.(a).catch(() => {})
-      delete a.then; delete a.catch  // clear thenable before resolve to prevent unwrap loop
+      unthen(a)  // clear thenable before resolve to prevent unwrap loop
       return true
     } catch (e) {
       if (a._.disposed) return true
@@ -179,10 +179,13 @@ export default function audio(source, opts = {}) {
 /** Make instance thenable — await resolves after full decode. Self-removing to prevent infinite unwrap. */
 function makeThenable(a) {
   a.then = function(resolve, reject) {
-    return a.ready.then(() => { delete a.then; delete a.catch; return a }).then(resolve, reject)
+    return a.ready.then(() => { unthen(a); return a }).then(resolve, reject)
   }
   a.catch = function(reject) { return a.then(null, reject) }
 }
+/** An instance no longer thenable once what it was awaited for is done, unless a recipe of its edits still waits to land
+ *  (plan.js: awaiting it lands it, and that `then` removes itself) */
+function unthen(a) { if (!a.then?.lands) { delete a.then; delete a.catch } }
 
 /** A copy `b` of a source `a` still arriving (a file decoding, a pushed stream) follows it (audio.from): it reads the
  *  pages as they land and has what `a` has, its length, stats, header and end, its rate and channels unless the copy
@@ -591,7 +594,7 @@ export function ranged(input, output, ctx) {
 }
 
 /** What audio adds to a plugin it hosts, by the name the plugin registers: the op (or stat) as the plugin makes it →
- *  the one audio registers. A host can do what a plugin's contract can't: fn/auto.js renders @audio/chain's auto ahead
+ *  the one audio registers. A host can do what a plugin's contract can't: fn/enhance.js renders @audio/chain's auto ahead
  *  of time, its denoise stage neural where @audio/neural-denoise is installed. */
 audio.hosted = {}
 

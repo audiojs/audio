@@ -18,8 +18,9 @@ import { peakOf } from '../stats.js'
 import { specs } from '../fn/check.js'
 import { LOUDNESS } from '../fn/specs.js'
 import { formats as cutFormats } from '../fn/cuts.js'
-import { parseTime, TIMECODE, docEdits, FORM } from '../core.js'
+import { parseTime, TIMECODE, docEdits, FORM, jsonable } from '../core.js'
 import { inUnit } from '../batch.js'
+import { RENAMED, renamed } from '../plan.js'
 import fft from 'fourier-transform'
 
 // FIXME: why do we have so many dynamic imports here? They can be static, no?
@@ -154,16 +155,21 @@ function isFlag(s) {
   return !match
 }
 
-// Methods the CLI runs like ops: they compose ops (master = match + normalize to a reference)
-const METHOD_OPS = new Set(['split', 'clip', 'master'])
+// A flag's name before, said once on stderr as the run goes on with the one it has now: to go with audio 3
+const outmoded = new Set()
+const outdated = (was, now) => { if (!outmoded.has(was)) { outmoded.add(was); console.error(`audio: ${was} is ${now} now; ${was} goes with audio 3`) } }
+
+// Methods the CLI runs like ops: they make sounds of their own (a clip, the parts of a split)
+const METHOD_OPS = new Set(['split', 'clip'])
 function isOpName(s) {
-  let op = audio.op(s)
+  // (a name an op had before is its op still, till the major it leaves with: plan.js RENAMED)
+  let op = audio.op(RENAMED[s] ?? s)
   return (op && !op.hidden) || METHOD_OPS.has(s)
 }
 
 // Verb taxonomy — sources produce audio, sinks terminate the chain
 const SOURCE_VERBS = new Set(['record'])
-const SINK_VERBS = new Set(['play', 'stat', 'save', 'check', 'compare'])
+const SINK_VERBS = new Set(['play', 'stat', 'save', 'check', 'compare', 'plan'])
 const STAT_AGG = new Set(['key', 'notes', 'chords'])  // stat names handled via dedicated methods
 function isVerb(s) { return SOURCE_VERBS.has(s) || SINK_VERBS.has(s) }
 function isStatName(s) { return audio.stat(s) != null || STAT_AGG.has(s) }
@@ -188,7 +194,7 @@ const HELP = {
   pad:       { usage: 'pad [BEFORE] [AFTER]', desc: 'Add silence to start/end (single arg = both)', examples: ['pad 1s', 'pad 0.5s 2s'], label: 'Padding' },
   speed:     { usage: 'speed RATE [type:sinc]', desc: 'Change speed — 2 = double, 0.5 = half, -1 = reverse; type:sinc reads between samples through a sinc', examples: ['speed 2', 'speed 0.5', 'speed -1', 'speed 0.9 type:sinc'], label: 'Changing speed' },
   stretch:   { usage: 'stretch FACTOR', desc: 'Time-stretch (same pitch) — 2 = 2× slower, 0.5 = 2× faster', examples: ['stretch 2', 'stretch 0.5', 'stretch 1.25'], label: 'Stretching' },
-  warp:      { usage: 'warp MARKERS', desc: 'Move moments in time, [from, to] seconds pairs; the audio between them stretches to fit, pitch kept (via --macro)', examples: ['warp [[1,1],[2,2.4],[3,3]]'], label: 'Warping' },
+  warp:      { usage: 'warp MARKERS', desc: 'Move moments in time, [from, to] seconds pairs; the audio between them stretches to fit, pitch kept (via --edits)', examples: ['warp [[1,1],[2,2.4],[3,3]]'], label: 'Warping' },
   pitch:     { usage: 'pitch SEMI', desc: 'Pitch-shift in semitones (same duration)', examples: ['pitch 7', 'pitch -12', 'pitch 5'], label: 'Pitch shifting' },
   intonation: { usage: 'intonation FACTOR [RANGE]', desc: "A voice's rises and falls about its median pitch: 0 monotone, 1 as it was, 2 twice as wide (optional @audio/tune-curve)", examples: ['intonation 1.5', 'intonation 0 2s..5s'], label: 'Changing intonation' },
   modulation: { usage: 'modulation FACTOR [RANGE]', desc: "Each note's vibrato about its own line: 0 a smooth line, 1 as sung, 2 twice as wide (optional @audio/tune-curve)", examples: ['modulation 0.5', 'modulation 0 2s..5s'], label: 'Changing vibrato' },
@@ -235,15 +241,20 @@ const HELP = {
   deconstruct: { usage: 'deconstruct [TONAL] [NOISE] [TRANSIENT] [RANGE]', desc: 'The tonal, noisy and transient parts, each at its own level in dB (-60 all but removes one); separation:N (2) tells them apart more strictly', examples: ['deconstruct 0 -12', 'deconstruct 0 0 -6', 'deconstruct -60 0 0 separation:3'], label: 'Deconstructing' },
   codec:     { usage: 'codec [FORMAT] [KBPS] [RANGE]', desc: 'The sound as a lossy codec gives it back, lined up with the input: mp3 (default), aac, opus, vorbis, at KBPS (128); mp3 quality:V (VBR); gsm (13 kbps, 8 kHz)', examples: ['codec', 'codec aac 256', 'codec mp3 quality:2', 'codec gsm', 'codec opus 96 save heard.wav'], label: 'Encoding and decoding', values: { format: ['mp3', 'aac', 'opus', 'vorbis', 'gsm'] } },
   roomtone:  { usage: 'roomtone [THRESHOLD]', desc: "Fill digital silence (edited pauses, pad) with the recording's own room tone", examples: ['roomtone', 'trim pad 1.5s 2s roomtone check acx'], label: 'Filling room tone' },
-  master:    { usage: 'master REF', desc: 'Master to a reference track: its tone in mid and side, its loudness, under -1 dBTP (ceiling:N)', examples: ['master ref.wav save out.wav', 'master ref.wav ceiling:-2 check spotify'], label: 'Mastering' },
-  deslop:    { usage: 'deslop [INTENSITY]', desc: 'A generated track (Suno, Udio and their kind) remastered by what it carries, a first hand: declip, the hiss that fills its top lowered, a band standing over what finished music keeps cut, each only where measured, then streaming loudness (target:NAME, spotify); INTENSITY 0..2 (1) scales what shapes the sound', examples: ['deslop save remaster.wav', 'deslop 0.5 target:podcast save out.mp3'], label: 'Deslopping' },
-  write:     { usage: 'write DATA [RANGE]', desc: 'Write raw sample values at a position (via --macro)', examples: ['write [0,0] 1s..1.1s'], label: 'Writing' },
+  master:    { usage: 'master REF', desc: 'A recipe: master to a reference track, as a group of two edits, match (its tone in mid and side) and normalize (its loudness, under -1 dBTP; ceiling:N)', examples: ['master ref.wav save out.wav', 'master ref.wav ceiling:-2 check spotify', 'plan master ref.wav'], label: 'Mastering' },
+  deslop:    { usage: 'deslop [INTENSITY]', desc: 'A recipe: a generated track (Suno, Udio and their kind) remastered by what it carries, a first hand, as a group of the edits it measures the need for: declip, deconstruct (the hiss that fills its top lowered), eq (a band standing over what finished music keeps cut), then normalize to streaming loudness (target:NAME, spotify); INTENSITY 0..2 (1) scales what shapes the sound', examples: ['deslop save remaster.wav', 'deslop 0.5 target:podcast save out.mp3', 'plan deslop'], label: 'Deslopping' },
+  enhance:   { usage: 'enhance [TYPE] [INTENSITY]', desc: "A recipe: the take repaired and finished by what @audio/chain measures in it, as a group of the edits it plans: repairs (declip, declick, deplosive, dehum, omlsa or deepfilter, dereverb, deesser) where found, highpass, tone (stage eq) and glue (multiband) where past what clean takes keep, then gain and limiter to loudness under ceiling:N (-1) dBTP; TYPE speech (-16 LUFS), music or voice-music (-14); INTENSITY 0..2 (1); targetLufs:N", examples: ['enhance save fixed.wav', 'enhance music save out.wav', 'enhance speech 0.5 check podcast', 'plan enhance'], label: 'Repairing' },
+  group:     { usage: 'group [NAME] … end', desc: 'A group of edits under a name: what stands between it and end goes together (a recipe applied lands as one); nothing of the sound changes by it', examples: ['group tone highpass 80 gain -3 end save out.wav'], label: 'Grouping' },
+  end:       { usage: 'end', desc: 'The group open closed', examples: ['group tone highpass 80 end'], label: 'Grouping' },
+  stage:     { usage: 'stage NAME [key:value…]', desc: "One of @audio/chain's stages as chain runs it, where enhance plans one this library has no op of its own for: eq (its FIR tone EQ: correction, dB a bin, and taps), multiband (its glue: freqs, threshold, ratio…), width (to a reference's)", examples: ['plan enhance'], label: "Running chain's stage" },
+  write:     { usage: 'write DATA [RANGE]', desc: 'Write raw sample values at a position (via --edits)', examples: ['write [0,0] 1s..1.1s'], label: 'Writing' },
   split:     { usage: 'split TIMES... | split --cue FILE', desc: 'Split into parts at times or cue-sheet tracks ({i}/{title}/{name} in output)', examples: ['split 30s 60s save part-{i}.wav', 'split --cue album.cue save "{i} - {title}.mp3"'], label: 'Splitting' },
   transform: { usage: 'transform FN', desc: 'Apply a custom per-block function (plugin/library API)', examples: ['transform myFn'], label: 'Transforming' },
   // ── sinks (terminate chain) ─────────────────────────────────────────────
   play:   { usage: 'play [loop]', desc: 'Open player UI (autoplay)', examples: ['play', 'play loop', '1s..10s play loop', 'normalize play'], kind: 'sink' },
   stat:   { usage: 'stat [NAMES...]', desc: 'Print analysis (default: overview)', examples: ['stat', 'stat loudness rms', 'stat spectrum 128'], kind: 'sink', params: () => wrapWords(Object.keys(audio.stat())) },
   check:  { usage: 'check SPEC | NAME:LIMIT…', desc: 'Pass or fail each rule of a delivery spec (a rule its source only recommends marked so), or limits of your own on stats by name (MIN..MAX, ..MAX, MIN.., VALUE±TOL), a fix named for each fail; exits 1 on a fail', examples: ['check podcast', 'normalize podcast check podcast', 'check acx --json', 'check loudness:-17..-15 truepeak:..-1'], kind: 'sink', params: () => specs.join(', ') },
+  plan:   { usage: 'plan RECIPE [ARGS…]', desc: 'What a recipe (enhance, deslop, master) would land as on the sound as the chain before it leaves it, nothing changed: each edit of its group as a call, why under it (a long array shortened); --json: the plan whole, its edits as --edits reads them', examples: ['plan enhance', 'plan auto music', 'highpass 80 plan deslop 0.5', 'plan master ref.wav', 'plan deslop --json > deslop.json'], kind: 'sink', params: () => wrapWords(audio.recipe()) },
   compare: { usage: 'compare BEFORE', desc: 'What changed from BEFORE, measured: each measure before and after (loudness LUFS, true peak dBTP, noise floor and each octave dB, stereo, clipping samples), the lag its readings agree on, the stretches they were read over and those that shared no waveform, or why there is none (short, unrelated, varies, repeats), and at the lag the gain, polarity, what is left (dB) and the voice band of its voiced frames (the median change and 10th, 90th in dB; the shares 10 dB under and over the median, silenced); a line for each measure past its resolution. --json: every measure with its unit; lag and period in s, why, readings, gain and difference in dB, voice', examples: ['compare before.wav', 'omlsa normalize podcast compare in.wav', 'compare golden.wav --json'], kind: 'sink' },
   save:   { usage: 'save PATH [BITRATE] [DEPTH]', desc: 'Encode and write to file (or - for stdout); lossless keeps the source depth; .edl/.fcpxml/.otio write the cuts for a video editor (fps:N)', examples: ['save out.wav', 'save out.mp3 192k', 'save out.wav 24bit', 'save out.m4a codec:alac', 'shrink save cuts.edl', 'save -'], kind: 'sink' },
   // ── sources (provide input) ─────────────────────────────────────────────
@@ -309,6 +320,7 @@ function wrapWords(words, width = 78) {
 }
 
 function showOpHelp(name) {
+  name = RENAMED[name] ?? name
   let desc = audio.op(name)
   let h = desc?.help || HELP[name] || (desc?.plugin && pluginHelp(name, desc))
   if (!h) { console.error(`No help for: ${name}`); return }
@@ -334,7 +346,7 @@ function showOpHelp(name) {
 function parseArgs(args) {
   let source = null, transforms = [], sink = null, range = null
   let format = null, verbose = false, showHelp = false, force = false, json = false, device = null
-  let macro = null, helpOp = null, concatFiles = [], cue = null
+  let edits = null, helpOp = null, concatFiles = [], cue = null
   let i = 0
 
   // First positional: source — `record` verb or file path (skip ranges/times/ops/sinks → those keep source = stdin)
@@ -352,7 +364,8 @@ function parseArgs(args) {
     if (arg === '--json') { json = true; i++; continue }
     if (arg === '--format') { format = args[++i]; i++; continue }
     if (arg === '--force' || arg === '-f') { force = true; i++; continue }
-    if (arg === '--macro') { macro = args[++i]; i++; continue }
+    // (--macro, its name till 2.20: a macro is a script, and this is a list of edits read from a file)
+    if (arg === '--edits' || arg === '--macro') { if (arg === '--macro') outdated('--macro', '--edits'); edits = args[++i]; i++; continue }
     if (arg === '--cue') { cue = args[++i]; i++; continue }
     if (arg === '--device') { device = args[++i]; i++; continue }
     // Compat shortcuts: -p ⇔ play, -o PATH ⇔ save PATH, -l ⇔ play loop
@@ -404,7 +417,8 @@ function parseArgs(args) {
     }
 
     // Transform op: positional args, `name:value` options, and one time range anywhere
-    let name = arg, opArgs = [], opOpts = null, kv
+    // (an op by a name it had before runs as the one it is now, the library saying so: plan.js renamed)
+    let name = renamed(arg), opArgs = [], opOpts = null, kv
     let offset = null, duration = null, params = audio.op(name)?.params ?? []
     i++
     while (i < args.length && !isFlag(args[i])) {
@@ -445,7 +459,7 @@ function parseArgs(args) {
   // Default sink: `stat` (overview); run() opens the player instead for a file at a terminal
   if (!sink && !showHelp && !helpOp) sink = { name: 'stat', args: [], implied: true }
 
-  return { source, transforms, sink, range, format, verbose, showHelp, force, macro, helpOp, concatFiles, cue, json, device }
+  return { source, transforms, sink, range, format, verbose, showHelp, force, edits, helpOp, concatFiles, cue, json, device }
 }
 
 /** Parse a cue sheet into { title, performer, tracks: [{ n, title, performer, at }] }.
@@ -632,7 +646,7 @@ function fmtStat(name, result) {
   }
 }
 
-/** Hz as the editor writes it (repl/ops.js): 113Hz, 1.04kHz. */
+/** Hz as the editor writes it (app/ops.js): 113Hz, 1.04kHz. */
 const fmtHz = f => f >= 1000 ? `${+(f / 1000).toFixed(2)}kHz` : `${Math.round(f)}Hz`
 
 /** The spectrum band by band, each at its centre, under what its levels are (fn/spectrum.js): `edges` as melEdges()
@@ -1148,7 +1162,7 @@ complete -c audio -n __audio_needs_command -f -a '(audio --completions-list (com
     let prev = args[1] || '', cur = args[2] || ''
     // the ops registered, the plugins that register more when named (as main() loads them), methods and verbs
     let ops = [...new Set([...Object.keys(audio.op()).filter(isOpName), ...Object.keys(audio.plugins ?? {}), ...METHOD_OPS, ...SOURCE_VERBS, ...SINK_VERBS])]
-    let flags = ['--force', '--verbose', '--format', '--macro', '--cue', '--device', '--devices', '--help', '--version', '-f']
+    let flags = ['--force', '--verbose', '--format', '--edits', '--cue', '--device', '--devices', '--help', '--version', '-f']
 
     // Context-aware completions
     let out = []
@@ -1157,6 +1171,8 @@ complete -c audio -n __audio_needs_command -f -a '(audio --completions-list (com
       process.exit(0)
     } else if (prev === 'check') {
       out = specs
+    } else if (prev === 'plan') {
+      out = audio.recipe()
     } else if (prev === 'stat') {
       out = [...Object.keys(audio.stat()), ...STAT_AGG]
     } else if (prev === 'normalize') {
@@ -1225,15 +1241,15 @@ complete -c audio -n __audio_needs_command -f -a '(audio --completions-list (com
       process.exit(0)
     }
 
-    // Macro edits — folded into the transform list
-    let macroOps = []
-    if (opts.macro) {
+    // --edits FILE: its edits, folded into the transform list
+    let fileOps = []
+    if (opts.edits) {
       let { readFileSync } = await import('fs')
-      let raw = JSON.parse(readFileSync(opts.macro, 'utf-8'))
-      if (!Array.isArray(raw) && !Array.isArray(raw?.edits || raw?.ops)) throw new Error('Macro file must contain an array of edits')
+      let raw = JSON.parse(readFileSync(opts.edits, 'utf-8'))
+      if (!Array.isArray(raw) && !Array.isArray(raw?.edits || raw?.ops)) throw new Error('--edits: the file holds an array of edits, or a document with one')
       // a document as toJSON writes it, or its edits (no form said: this one's): read as audio(doc) reads one (core.js docEdits)
       let edits = docEdits(Array.isArray(raw) ? { edits: raw, schemaVersion: FORM } : { ...raw, edits: raw.edits || raw.ops })
-      macroOps = edits.map(e => {
+      fileOps = edits.map(e => {
         if (!Array.isArray(e)) {
           let name = e.type || e.name || e.op
           let args = Array.isArray(e.args) ? [...e.args] : []
@@ -1247,7 +1263,7 @@ complete -c audio -n __audio_needs_command -f -a '(audio --completions-list (com
         return { name: e[0], args, opts: o, offset: o.at ?? null, duration: o.duration ?? null }
       })
     }
-    let transforms = [...opts.transforms, ...macroOps]
+    let transforms = [...opts.transforms, ...fileOps]
     let { source, sink, range } = opts
     // No sink named, a file opened at a terminal: the player, paused, space plays it. Piped, redirected or --json: the overview
     if (sink.implied && source && source !== 'record' && !/[*?]/.test(source) && !opts.json && process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY)
@@ -1355,6 +1371,7 @@ complete -c audio -n __audio_needs_command -f -a '(audio --completions-list (com
 
     if (sink.name === 'check') return printCheck(a, specArg(sink), opts.json)
     if (sink.name === 'compare') return printCompare(a, sink.args[0], opts.json)
+    if (sink.name === 'plan') return printPlan(a, sink, opts.json)
     let statNames = sink.args.filter(v => typeof v === 'string')
     if (!statNames.length) return printOverview(a, range, loadTime, opts.json)
     return printStats(a, sink.args, statNames, range, sink.opts, opts.json)
@@ -1433,7 +1450,7 @@ Named options (after an op or sink): name:value
 
 Options:
   --force, -f   Overwrite output file if it exists
-  --macro FILE  Apply edits from JSON file
+  --edits FILE  Apply the edits a JSON file holds (a document, or plan --json's)
   --cue FILE    Split at cue-sheet tracks (with the split op)
   --verbose     Show progress and debug info
   --format FMT  Override output format (default: from extension)
@@ -1675,6 +1692,28 @@ function fmtCompare(r, before) {
 
 // JSON has no ±Infinity (stringify writes null, which compare's fields use for "not read"): the strings, as Number() reads them
 const infinite = (k, v) => v === Infinity ? 'Infinity' : v === -Infinity ? '-Infinity' : v
+
+/** A recipe's plan for the sound as the chain before it leaves it, nothing changed: each stage as a call, why under it, an
+ *  array of more than 16 numbers shortened; JSON, the plan whole and its edits as --edits reads them */
+async function printPlan(a, { args, opts }, json) {
+  let [name, ...rest] = args
+  if (typeof name !== 'string' || !audio.recipe(name)) throw new Error(`plan: which recipe? ${audio.recipe().join(', ')}`)
+  // a reference by its path (master's)
+  if (SOURCE_OPS.has(name) && typeof rest[0] === 'string') rest[0] = await audio(rest[0])
+  let o = Object.keys(opts ?? {}).length ? opts : null, p = await a.plan(name, ...rest, ...o ? [o] : [])
+  if (json) {
+    // (its edits as they land: the group, its two markers round its stages; none, where there is no stage)
+    let edits = p.stages.length ? [{ op: 'group', args: [name] }, ...p.stages.map(({ op, args }) => ({ op, args })), { op: 'end', args: [] }] : []
+    console.log(JSON.stringify(jsonable({ ...p, edits, schemaVersion: FORM })))
+    process.exit(0)
+  }
+  let cut = false, short = c => c.replace(/\[(?:-?[\d.e+-]+, ){16,}-?[\d.e+-]+\]/g, m => (cut = true, `[…${m.split(',').length} numbers]`))
+  if (!p.stages.length) console.log(`  ${name}: nothing to do`)
+  for (let s of p.stages) console.log(`  ${short(s.call)}${s.why ? `\n      ${s.why}` : ''}`)
+  for (let n of p.notes ?? []) console.log(`  note: ${n}`)
+  if (cut) console.log('  (arrays shortened: --json holds them whole)')
+  process.exit(0)
+}
 
 async function printCompare(a, before, json) {
   if (typeof before !== 'string') throw new Error('compare: against what? compare BEFORE.wav')

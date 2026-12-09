@@ -1267,18 +1267,32 @@ test('CLI — copy range, paste at a position, then append the same clipboard', 
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('parseArgs — macro flag', t => {
-  let r = parseArgs(['in.wav', '--macro', 'recipe.json', 'save', 'out.wav'])
-  t.is(r.macro, 'recipe.json', 'macro file parsed')
+test('parseArgs — auto, enhance\'s name before, is the enhance op', t => {
+  let r = parseArgs(['in.wav', 'auto', 'speech', 'save', 'out.wav'])
+  t.is(r.transforms.map(x => x.name), ['enhance'], 'the op named as it is now')
+  t.is(r.transforms[0].args, ['speech'], 'its arguments its own')
+  t.ok(isOpName('auto'), 'still an op\'s name to the command line')
 })
 
-test('CLI — macro applies edits from JSON', async t => {
+test('parseArgs — the edits file, --edits; --macro, its name before, still read', t => {
+  let r = parseArgs(['in.wav', '--edits', 'recipe.json', 'save', 'out.wav'])
+  t.is(r.edits, 'recipe.json', 'the edits file parsed')
+  let said = [], error = console.error
+  console.error = (...a) => said.push(a.join(' '))
+  try {
+    t.is(parseArgs(['in.wav', '--macro', 'old.json', 'save', 'out.wav']).edits, 'old.json', '--macro reads the same')
+    parseArgs(['in.wav', '--macro', 'old.json', 'save', 'out.wav'])
+  } finally { console.error = error }
+  t.is(said, ['audio: --macro is --edits now; --macro goes with audio 3'], 'saying so once, on stderr')
+})
+
+test('CLI — --edits applies edits from JSON', async t => {
   if (!lenaPath) { t.skip('audio-lena not available'); return }
   let macroPath = join(__dirname, 'tmp-macro.json')
   let outPath = join(__dirname, 'tmp-macro-out.wav')
   try {
     writeFileSync(macroPath, JSON.stringify([['gain', { value: -6 }]]))
-    await runCli([lenaPath, '--macro', macroPath, 'save', outPath])
+    await runCli([lenaPath, '--edits', macroPath, 'save', outPath])
     let result = await audio(outPath)
     let orig = await (await audio(lenaPath)).stat('db')
     let peak = await result.stat('db')
@@ -1288,34 +1302,34 @@ test('CLI — macro applies edits from JSON', async t => {
   }
 })
 
-// A --macro file is a document as toJSON writes it (or its edits): read as audio(doc) reads one, -Infinity back from its
+// An --edits file is a document as toJSON writes it (or its edits): read as audio(doc) reads one, -Infinity back from its
 // { $number }, a later form refused before anything is written
-test('CLI – a macro as toJSON writes it: -Infinity read back; a later form refused', { timeout: 60000 }, async t => {
+test('CLI – an edits file as toJSON writes it: -Infinity read back; a later form refused', { timeout: 60000 }, async t => {
   let dir = mkdtempSync(join(tmpdir(), 'audio-macro-'))
   try {
     let input = join(dir, 'in.wav'), m = join(dir, 'm.json'), out = join(dir, 'out.wav')
     writeFileSync(input, await audio.from([tone(440, 0.1, 0.5, 44100)], { sampleRate: 44100 }).encode('wav'))
     let doc = JSON.parse(JSON.stringify((await audio(input)).gain(-Infinity)))
     writeFileSync(m, JSON.stringify(doc))
-    await runCli([input, '--macro', m, 'save', out])
+    await runCli([input, '--edits', m, 'save', out])
     t.ok((await (await audio(out)).read())[0].every(v => v === 0), 'gain(-Infinity) from the document: silence')
     writeFileSync(m, JSON.stringify(doc.edits))
-    await runCli([input, '--macro', m, 'save', out, '--force'])
+    await runCli([input, '--edits', m, 'save', out, '--force'])
     t.ok((await (await audio(out)).read())[0].every(v => v === 0), 'its edits alone: the same')
     rmSync(out)
     writeFileSync(m, JSON.stringify({ ...doc, schemaVersion: 4 }))
-    await t.rejects(() => runCli([input, '--macro', m, 'save', out]), /schemaVersion 4; audio \S+ reads schemaVersion 3 and earlier/)
+    await t.rejects(() => runCli([input, '--edits', m, 'save', out]), /schemaVersion 4; audio \S+ reads schemaVersion 3 and earlier/)
     t.ok(!existsSync(out), 'nothing written')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('CLI — macro combined with inline ops', async t => {
+test('CLI — --edits combined with inline ops', async t => {
   if (!lenaPath) { t.skip('audio-lena not available'); return }
   let macroPath = join(__dirname, 'tmp-macro2.json')
   let outPath = join(__dirname, 'tmp-macro2-out.wav')
   try {
     writeFileSync(macroPath, JSON.stringify([{ type: 'gain', args: [-3] }]))
-    await runCli([lenaPath, 'gain', '-6', '--macro', macroPath, 'save', outPath])
+    await runCli([lenaPath, 'gain', '-6', '--edits', macroPath, 'save', outPath])
     let result = await audio(outPath)
     let orig = await (await audio(lenaPath)).stat('db')
     let peak = await result.stat('db')

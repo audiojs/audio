@@ -52,7 +52,7 @@ test('a track that carries nothing gets its level alone; the plan changes nothin
   let x = add(body(), comb(2000, 6000, 400, 0.004), comb(6000, 12000, 600, 0.002)), a = audio.from([x], { sampleRate: sr })
   let plan = await a.stat('slop')
   is(plan.stages.map(s => s.op), ['normalize'], 'one stage')
-  is(plan.code, ".normalize('spotify')")
+  is(plan.code, ".group('deslop', a => a.normalize('spotify'))", 'its code: the group it lands as')
   is(a.edits.length, 0, 'the stat adds no edit')
   let b = audio.from([x], { sampleRate: sr }).deslop()
   // Spotify plays at -14 LUFS and asks masters to stay under -1 dBTP (normalize()'s 'spotify', fn/specs.js)

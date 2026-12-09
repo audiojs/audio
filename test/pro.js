@@ -779,6 +779,8 @@ test('every op: the same sound, to the sample, however its blocks are cut', { ti
     denoise: () => [{ noise: { at: 0.3, duration: 0.05 } }], repair: () => [{ at: 1.2, duration: 0.05 }], cut: () => [{ at: 1, duration: 0.5 }], remove: () => [{ at: 1, duration: 0.5 }],
     crop: () => [{ at: 1, duration: 2 }], resample: () => [32000], gain: () => [-6], pan: () => [0.3], fade: () => [0.5], pad: () => [0.2], speed: () => [1.1], pitch: () => [3], stretch: () => [1.25],
     azimuth: () => [0.12], drift: () => [5], deconstruct: () => [0, -12], intonation: () => [1.5], modulation: () => [2], recover: () => [4000], warp: () => [[[2, 2.4]]],
+    // a recipe lands as a group of its stages (master's match and normalize to a reference); stage(), one of chain's, by its name
+    master: () => [other()], stage: () => ['eq', { correction: Array.from({ length: 1025 }, (_, k) => k > 50 && k < 200 ? -4 : 0), taps: 511 }],
   }
   // the channels an op takes, where two fit none of its layouts
   const CHANNELS = { rotary: 1, 'ambisonic-panner': 1, 'ambisonic-decoder': 4, 'ambisonic-rotate': 4 }
@@ -786,6 +788,8 @@ test('every op: the same sound, to the sample, however its blocks are cut', { ti
     // a network, fetched or an optional package: held by their own tests where the model is
     deepfilter: 'a network', derustle: 'a network', dereverb: 'a network', restore: 'a network', vocals: 'a network', vocos: 'a network', rebalance: 'a network', scene: 'a network', rnnoise: 'a network',
     paste: 'reads the clipboard', plugin: 'a plugin by its path',
+    // a group's two markers: no sound of their own, nothing rendered (test/recipe.js holds them)
+    group: 'a marker', end: 'a marker',
   }
   audio.op('_test_late', { hidden: true, latency: D, process: (inp, out, ctx) => {
     let st = ctx._l ??= inp.map(() => ({ b: new Float32Array(D), i: 0 }))

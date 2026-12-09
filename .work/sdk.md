@@ -6,10 +6,10 @@ URLs read on this day.
 ## In short
 
 Make the SDK a set of custom elements, in the light DOM, over the editor's own modules. One element holds a sound
-(`<audio-sound>`): its script, its runs in the engine worker, its playback. The others show or edit that sound and find
+(`<audio-clip>`): its script, its runs in the engine worker, its playback. The others show or edit that sound and find
 it as Video.js 10's controls find their player: by being inside it, or by naming it (`for="id"`). Each element is the HTML
 face of a factory the editor already has or will have (`script.js`, `view.js`, `player.js`), so the editor and the SDK
-stay one code. Built and tested so far: `<audio-code>` (section 1), then `<audio-sound>` and six parts that play,
+stay one code. Built and tested so far: `<audio-code>` (section 1), then `<audio-clip>` and six parts that play,
 seek, time, tell, open and save it (section 1b). A page's author reads `elements/README.md`.
 
 ## 1. Built: `<audio-code>`
@@ -44,14 +44,14 @@ seek, time, tell, open and save it (section 1b). A page's author reads `elements
   (`marked`) instead of building them inside `codemirror()`. Checked identical to the original by deep equality, key
   order included; `test/repl/look.test.js` 34/34 and `code.test.js` + `edits.test.js` 50/50 pass over it.
 
-## 1b. Built: `<audio-sound>` and its parts
+## 1b. Built: `<audio-clip>` and its parts
 
 21 Nov 2026, after the owner's "ok go on with SDK ... it must allow suggesting the ops from ops list, changing opened
 file, click on download. We need to have as many SDK components as meaningful."
 
 ```html
 <script type="module" src="https://audio.js.org/audio/elements/index.js"></script>
-<audio-sound>
+<audio-clip>
   <audio src="/sounds/take.mp3" data-name="take.mp3" preload="none"></audio>
   <audio-code><pre><code>audio('take.mp3')
   .trim()
@@ -59,10 +59,10 @@ file, click on download. We need to have as many SDK components as meaningful."
   .save('episode.mp3')</code></pre></audio-code>
   <audio-play></audio-play> <audio-seek></audio-seek> <audio-time></audio-time>
   <audio-status></audio-status> <audio-open></audio-open> <audio-save></audio-save>
-</audio-sound>
+</audio-clip>
 ```
 
-- `<audio-sound>` (`elements/sound.js`): one sound as a script makes it. The script is its `<audio-code>`'s text, else
+- `<audio-clip>` (`elements/clip.js`): one sound as a script makes it. The script is its `<audio-code>`'s text, else
   its `script` attribute, else `audio(src)`. Run by `repl/engine.js` (one worker for every sound on a page, a tab each),
   played by `repl/player.js`, saved by the engine's `export` (each `save()` a file by its name). It lays no box.
   Properties `code`, `files`, `opens`, `saves`, `duration`, `time`, `playing`, `working`, `status`, `error`; methods
@@ -85,15 +85,15 @@ file, click on download. We need to have as many SDK components as meaningful."
   Each holds a real `<button>` or `<input>`; its look is the page's font and ink, no ground, in the `audio` layer.
 - `<audio-code>` in a sound: a file's name typed in `audio('…')` is completed from the sound's files, a plugin's
   parameters come from its engine, `⌘↵` plays, `⌘S` saves.
-- How a part finds its sound: `closest('audio-sound')`, or `for="id"`. Not the context-request event section 4
+- How a part finds its sound: `closest('audio-clip')`, or `for="id"`. Not the context-request event section 4
   recommended: in the light DOM the nearest ancestor is the same rule with no protocol to keep. A part inside another
   component's shadow root would need the event; none is yet.
 - One change to the editor's modules: `repl/code.js` exports `files(code)`, the names a script opens and saves with
   their places (what `prepare` reads, with positions), for the parts' labels before any run and for `open()`.
-- Tests: `test/repl/audio-sound.test.js`, 8, against the library in Node: a script's length, the bytes of the WAV and
-  the FLAC it saves. Demo: `elements/sound.html`.
+- Tests: `test/repl/audio-clip.test.js`, 8, against the library in Node: a script's length, the bytes of the WAV and
+  the FLAC it saves. Demo: `elements/clip.html`.
 - Weight, gzipped, read off the site's dev server: at rest the elements and what they import, 124 KB (the parser 46,
-  `repl/code.js` 21, `ops.js` 14, `syntax.js` 12, `script.js` 10, `sound.js` 6, `code.js` 5.5); the first play, 371 KB
+  `repl/code.js` 21, `ops.js` 14, `syntax.js` 12, `script.js` 10, `clip.js` 6, `code.js` 5.5); the first play, 371 KB
   more in 36 files, the workers' own included (the engine's worker and its chunks, the MP3 decoder 60, the deck's 66).
 - In use: the site's home, four cases (audiojs.github.io `index.html` `#uses`). There the wax cylinder's `auto()` is
   ready 7.2 s after the first press, the engine cold (the command line: 2.8 s); the other three under a second. Each
@@ -112,7 +112,7 @@ adding code ops adds them in the hero and vice-versa".
 - `<audio-wave>`, `<audio-spectrogram>` (`elements/picture.js`, `wave.js`, `spectrogram.js`): parts of a sound that
   draw its output, a lane a channel, the place it plays on it, a press, a drag or the arrows to go there; a slider to a
   screen reader. Drawn by `gl-waveform` and `gl-spectrogram`, the renderers `repl/view.js` draws with, each loaded with
-  the first sound. `<audio-sound>` gives them `output` (its samples, or a long sound's summaries as the engine feeds
+  the first sound. `<audio-clip>` gives them `output` (its samples, or a long sound's summaries as the engine feeds
   them).
 - This is not section 4's "one view.js instance each". The view is 5350 lines in 13 modules with its state at module
   level (`view/model.js`), seven of them changed in the working tree by other sessions that day: making it an instance
@@ -125,7 +125,7 @@ adding code ops adds them in the hero and vice-versa".
   whole editor in its frame. The frame says its state by reading the page's own twenty times a second (nothing added to
   the editor's modules but one import), and asks for the samples' catalogue when its script opens a file of the site's,
   so a recording is said by its word and credited as one opened from the menu.
-- A part's sound is now anything that answers as one (`part.js`), not `<audio-sound>` alone.
+- A part's sound is now anything that answers as one (`part.js`), not `<audio-clip>` alone.
 - Tests: `test/repl/audio-picture.test.js` (4: a tone of amplitude 0.5 from a quarter to three quarters of a lane; a
   1 kHz tone's row on a log and a linear axis; press, drag and keys; `lazy` and two lanes), `embed-sound.test.js` (1).
 - In use: the site's home. Its opening's editor is the sound of the case under it; the case's code block and parts
@@ -200,7 +200,7 @@ share one sound; wavesurfer's plugin teardown scope.
 
 | Element | Does | Made of |
 |---|---|---|
-| `<audio-sound>` | holds one sound: its script, its runs, its output, its playback, its history; the state boundary | `engine.js`, `player.js`, `code.js`, the editor's run loop (`editor/run.js`) |
+| `<audio-clip>` | holds one sound: its script, its runs, its output, its playback, its history; the state boundary | `engine.js`, `player.js`, `code.js`, the editor's run loop (`editor/run.js`) |
 | `<audio-code>` | the script, editable (built) | `script.js` |
 | `<audio-wave>`, `<audio-spectrogram>`, `<audio-notes>` | the picture, one kind each; caret, selection, cues | one `view.js` instance each, its kind preset |
 | `<audio-play>`, `<audio-time>`, `<audio-loop>`, `<audio-history>`, `<audio-before>`, `<audio-level>` | the bar's parts, a button or a readout each | `editor/play.js`, `editor/readouts.js`, `meters.js` |
@@ -210,13 +210,13 @@ share one sound; wavesurfer's plugin teardown scope.
 
 **Sharing one sound.** Rec: nesting, by the context protocol's `context-request` event (no library: the protocol is an
 event and a callback); and `for="id"` for an element outside its sound, as `<label for>` and Media Chrome's
-`mediacontroller` do. Nesting suits a scene where code and picture sit side by side under one wrapper (`<audio-sound>`
+`mediacontroller` do. Nesting suits a scene where code and picture sit side by side under one wrapper (`<audio-clip>`
 lays no box: `display: contents`). `for` suits a page whose layout parts them. A property (`el.sound = soundEl`) for
 script. Not a global singleton: four cases on one page are four sounds. One engine worker for all of them, a tab each
 (`engine.js` already keys runs by tab).
 
 **Attributes, properties, events.** Rec: reuse the words the embed and the UI config already have (`repl/README.md`):
-`display`, `controls`, `ops`, `background`, `grid`, `axis`, `zoom`, `units`. On `<audio-sound>`: `src` (a sound with
+`display`, `controls`, `ops`, `background`, `grid`, `axis`, `zoom`, `units`. On `<audio-clip>`: `src` (a sound with
 no script: `audio(src)`), `script` from a nested `<audio-code>`; properties `code`, `time`, `playing`, `duration`,
 `selection`; methods `play()`, `pause()`, `edit(call)`, `edits()`, `open(file)`, the four `<audio-repl>` has today; events
 `input` (script changed), `run` (an output in), `play`, `pause`, `timeupdate`, `mark`, `progress` (the embed's).
@@ -227,7 +227,7 @@ not a shadow root (CodeMirror mounts its theme in the editor's root: `@codemirro
 fallback stays the page's own content. State as `data-*` attributes (`data-live`, `data-playing`). Theming by the skin's
 custom properties, which `theme.js` already writes from any VS Code theme. No `::part` (a shadow-DOM feature).
 
-**With no script.** `<audio-code>`: its `<pre>` (built). `<audio-sound>`: a native `<audio controls src>` inside it,
+**With no script.** `<audio-code>`: its `<pre>` (built). `<audio-clip>`: a native `<audio controls src>` inside it,
 as Video.js keeps a `<video>`, so a page with no script still plays the file. Pictures: nothing, or a page's `<img>`.
 
 **Accessibility.** `<audio-code>`: before CodeMirror a `role="textbox"`, `aria-readonly`, `aria-label="Script"`
@@ -236,7 +236,7 @@ control element, not a custom element acting as one (Video.js hand-writes the AR
 needs none). The picture: keys as the editor's view has them (`view/select.js`), a live line for what an edit did
 (`editor/chain.js` already says moves aloud).
 
-**Loading cost.** `<audio-code>`: 94 KB, then 112 KB on reach (measured). `<audio-sound>`: the engine worker entry
+**Loading cost.** `<audio-code>`: 94 KB, then 112 KB on reach (measured). `<audio-clip>`: the engine worker entry
 `repl/dist/worker.js` 21 KB gzipped plus the library's chunks on first run (not measured), the deck worker 25 KB,
 `deck.js` 14.5 KB, `player.js` 5 KB, `engine.js` 6.8 KB. Pictures: `gl-waveform` 10 KB, `gl-spectrogram` 25.6 KB, the
 view's modules 129 KB gzipped as source with their comments (a bundle would be smaller; not measured). Rec: each
@@ -264,7 +264,7 @@ Each step leaves the editor working and its suites green.
    `describe`, `hint`, `keys`, `wrap`, an `eager` mode) and exposes the `script.js` instance for `open`, `slide`,
    `settle`, `change`, `errors`. Gain: the embedded code pane shows coloured code before CodeMirror comes.
 3. `config.js` stops reading `#app` and `location` at import; it takes them from the element the editor mounts in.
-   That root becomes an `<audio-sound>`. Then `context.js`'s bindings move onto that instance, a module at a time,
+   That root becomes an `<audio-clip>`. Then `context.js`'s bindings move onto that instance, a module at a time,
    each still importing what it imports.
 4. `view.js` becomes an instance: `view/model.js`'s module state into the instance; the view's rules out of `editor.css`
    into a stylesheet the element brings. Then `<audio-wave>`, `<audio-spectrogram>`, `<audio-notes>`.
@@ -284,7 +284,7 @@ Each step leaves the editor working and its suites green.
 
 If it were mine: custom elements, light DOM, each the face of a plain-JS factory that stays importable on its own
 (`script.js`, `view.js`, `player.js`, `engine.js`). That gives HTML, a JS API and the editor from one code. I would do
-step 2 next, then `<audio-sound>` with `<audio-play>` and `<audio-time>` (a runnable code block with a play button, no
+step 2 next, then `<audio-clip>` with `<audio-play>` and `<audio-time>` (a runnable code block with a play button, no
 picture), and only then the view refactor, the largest.
 
 Unsure: whether three picture tags or one `<audio-view display>` serves pages better (the editor's lanes switch kind in
@@ -301,7 +301,7 @@ elements (its registry file `waveform-web.json`), so no tag of ours collides wit
 
 The two are different layers. audio/ui gives controls to build instruments and DAW screens. These elements are the
 audio library's own views of one sound made by a script: its code, picture, playback and edits, the editor in parts.
-A page could use both: an audio/ui knob setting an edit's value through `<audio-sound>`'s `edit()`. Rec: never "ui" in
+A page could use both: an audio/ui knob setting an edit's value through `<audio-clip>`'s `edit()`. Rec: never "ui" in
 our names; credit and link them where the elements are documented.
 
 ## 9. Decisions for the owner
@@ -310,7 +310,7 @@ our names; credit and link them where the elements are documented.
 |---|---|
 | Custom elements as the SDK | yes (section 7) |
 | Prefix | `audio-`, as `<audio-repl>` |
-| The sound's element | `<audio-sound>` (not `<audio-player>`: it edits too) |
+| The sound's element | `<audio-clip>` (not `<audio-player>`: it edits too) |
 | How parts find their sound | nesting by `context-request`, and `for="id"` |
 | Shadow or light DOM | light |
 | Pictures | three tags over one view instance (your words: separate components) |
@@ -323,12 +323,12 @@ our names; credit and link them where the elements are documented.
 | Long lines in `<audio-code>` | wrap behind an attribute, once its rule moves into `script.js` (section 10); scrolled sideways till then, as a `<pre>` |
 | The skin's names on `:root` | rename `--bar` and `--gutter` in `skin.css` (the website uses both names for other things; its own values win today, but a page that leaves them unset gets the editor's) |
 | The home's four cases | `<audio-code>` in place of `<audio-repl panel="code">`: the website session's call |
-| Next | step 2, then `<audio-sound>` with play and time |
+| Next | step 2, then `<audio-clip>` with play and time |
 
 ## 10. Changes wanted in files another session has open
 
 - Done, 21 Nov, on the owner's "ok go on with SDK": `test/scope.js` `FEATURES` has `'audio-code': ['elements/']` and
-  `'audio-sound': ['elements/']`, so CI runs both suites when an element changes, and with every change to the repl's
+  `'audio-clip': ['elements/']`, so CI runs both suites when an element changes, and with every change to the repl's
   shared files, as each suite of the editor's.
 - `repl/editor.css` line 1110, `.script-editor .cm-lineWrapping .cm-line { padding-left: calc(6px + 4ch); text-indent:
   -4ch; }`: move into `script.js` `LOOKS.slab` as `'.cm-lineWrapping .cm-line': { paddingLeft: 'calc(6px + 4ch)',
