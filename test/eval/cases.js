@@ -61,9 +61,9 @@ export default [
   { id: 'word: enhance', sound: ['word', {}], do: ['enhance', 'speech'], hold: { lost: { back: true }, shown: { back: true } } },
 
   // a tone, a chord and a sung voice are no noise bed
-  ...[8000, 48000].map(fs => ({ id: `tone bursts ${fs / 1000} kHz: the chain's plan`, sound: ['tones', { kind: 'bursts', fs }], do: { stat: 'chain', use: 'auto' }, hold: { denoisers: { harm: 0 } } })),
-  { id: 'chord 48 kHz: the chain\'s plan', sound: ['tones', { kind: 'chord', fs: 48000 }], do: { stat: 'chain', use: 'auto' }, hold: { denoisers: { harm: 0 } } },
-  { id: 'sung voice: the chain\'s plan', sound: ['sung', {}], do: { stat: 'chain', use: 'auto' }, hold: { denoisers: { harm: 0 } } },
+  ...[8000, 48000].map(fs => ({ id: `tone bursts ${fs / 1000} kHz: the chain's plan`, sound: ['tones', { kind: 'bursts', fs }], do: { stat: 'chain', use: 'chain' }, hold: { denoisers: { harm: 0 } } })),
+  { id: 'chord 48 kHz: the chain\'s plan', sound: ['tones', { kind: 'chord', fs: 48000 }], do: { stat: 'chain', use: 'chain' }, hold: { denoisers: { harm: 0 } } },
+  { id: 'sung voice: the chain\'s plan', sound: ['sung', {}], do: { stat: 'chain', use: 'chain' }, hold: { denoisers: { harm: 0 } } },
   { id: 'sung voice: enhance', sound: ['sung', {}], do: ['enhance', 'speech'], hold: { under: { harm: 2.5, back: true }, silenced: { harm: 2.5, back: true }, shown: { harm: 2.5, back: true } } },
   { id: 'sung voice: deepfilter', sound: ['sung', {}], do: ['deepfilter'], needs: ND, hold: { lost: { back: true }, shown: { harm: 2.5, back: true } } },
 

@@ -1,60 +1,5 @@
 {
  "figures": {
-  "clean voice: auto/estoi": {
-   "value": 0.998,
-   "scatter": 0,
-   "read": "2026-11-22",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.2",
-    "audio": "2.19.1"
-   }
-  },
-  "clean voice: auto/lost": {
-   "value": 2.1327,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.6.0",
-    "@audio/denoise-detect": "0.7.1",
-    "@audio/neural-denoise": "0.7.0",
-    "audio": "2.16.1"
-   }
-  },
-  "clean voice: auto/shown": {
-   "value": 2.1327,
-   "scatter": 0,
-   "read": "2026-11-20",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.18.1"
-   }
-  },
-  "clean voice: auto/silenced": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.6.0",
-    "@audio/denoise-detect": "0.7.1",
-    "@audio/neural-denoise": "0.7.0",
-    "audio": "2.16.1"
-   }
-  },
-  "clean voice: auto/under": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.6.0",
-    "@audio/denoise-detect": "0.7.1",
-    "@audio/neural-denoise": "0.7.0",
-    "audio": "2.16.1"
-   }
-  },
   "clean voice: deepfilter/estoi": {
    "value": 0.9947,
    "scatter": 0,
@@ -87,6 +32,61 @@
    "scatter": 7.3e-7,
    "read": "2026-11-19",
    "with": {
+    "@audio/neural-denoise": "0.7.0",
+    "audio": "2.16.1"
+   }
+  },
+  "clean voice: enhance/estoi": {
+   "value": 0.998,
+   "scatter": 0,
+   "read": "2026-11-22",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.2",
+    "audio": "2.19.1"
+   }
+  },
+  "clean voice: enhance/lost": {
+   "value": 2.1327,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.6.0",
+    "@audio/denoise-detect": "0.7.1",
+    "@audio/neural-denoise": "0.7.0",
+    "audio": "2.16.1"
+   }
+  },
+  "clean voice: enhance/shown": {
+   "value": 2.1327,
+   "scatter": 0,
+   "read": "2026-11-20",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.18.1"
+   }
+  },
+  "clean voice: enhance/silenced": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.6.0",
+    "@audio/denoise-detect": "0.7.1",
+    "@audio/neural-denoise": "0.7.0",
+    "audio": "2.16.1"
+   }
+  },
+  "clean voice: enhance/under": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.6.0",
+    "@audio/denoise-detect": "0.7.1",
     "@audio/neural-denoise": "0.7.0",
     "audio": "2.16.1"
    }
@@ -1332,7 +1332,7 @@
     "audio": "2.16.1"
    }
   },
-  "radio 5 dB: auto/estoi": {
+  "radio 5 dB: enhance/estoi": {
    "value": 0.6481,
    "scatter": 0,
    "read": "2026-11-22",
@@ -1343,7 +1343,7 @@
     "audio": "2.19.1"
    }
   },
-  "radio 5 dB: auto/lost": {
+  "radio 5 dB: enhance/lost": {
    "value": 9.8551,
    "scatter": 0,
    "read": "2026-11-19",
@@ -1354,7 +1354,7 @@
     "audio": "2.17.0"
    }
   },
-  "radio 5 dB: auto/shown": {
+  "radio 5 dB: enhance/shown": {
    "value": 0,
    "scatter": 0,
    "read": "2026-11-20",
@@ -1365,7 +1365,7 @@
     "audio": "2.18.1"
    }
   },
-  "radio 5 dB: auto/silenced": {
+  "radio 5 dB: enhance/silenced": {
    "value": 0,
    "scatter": 0,
    "read": "2026-11-19",
@@ -1376,7 +1376,7 @@
     "audio": "2.16.1"
    }
   },
-  "radio 5 dB: auto/under": {
+  "radio 5 dB: enhance/under": {
    "value": 1.1407,
    "scatter": 0,
    "read": "2026-11-19",
@@ -1385,39 +1385,6 @@
     "@audio/denoise-detect": "0.8.1",
     "@audio/neural-denoise": "0.8.1",
     "audio": "2.17.0"
-   }
-  },
-  "sung voice: auto/shown": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-20",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.18.1"
-   }
-  },
-  "sung voice: auto/silenced": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.6.0",
-    "@audio/denoise-detect": "0.7.1",
-    "@audio/neural-denoise": "0.7.0",
-    "audio": "2.16.1"
-   }
-  },
-  "sung voice: auto/under": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.6.0",
-    "@audio/denoise-detect": "0.7.1",
-    "@audio/neural-denoise": "0.7.0",
-    "audio": "2.16.1"
    }
   },
   "sung voice: deepfilter/lost": {
@@ -1436,6 +1403,39 @@
    "with": {
     "@audio/neural-denoise": "0.8.1",
     "audio": "2.18.1"
+   }
+  },
+  "sung voice: enhance/shown": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-20",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.18.1"
+   }
+  },
+  "sung voice: enhance/silenced": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.6.0",
+    "@audio/denoise-detect": "0.7.1",
+    "@audio/neural-denoise": "0.7.0",
+    "audio": "2.16.1"
+   }
+  },
+  "sung voice: enhance/under": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.6.0",
+    "@audio/denoise-detect": "0.7.1",
+    "@audio/neural-denoise": "0.7.0",
+    "audio": "2.16.1"
    }
   },
   "two channels: pitch auto/balance": {
@@ -1823,7 +1823,7 @@
    },
    "accepted": "the default mix of neural-denoise 0.8.1, which audio 2.18 takes: the noise it gives back 18 dB down under the voice and in the pauses that read as voice lowers SI-SDR, 18.11 dB against 18.24, for the voice kept (lost 3.32 % against 4.27 %); everywhere: true reads 18.24 again"
   },
-  "voice in moving noise 5 dB: auto/bed": {
+  "voice in moving noise 5 dB: enhance/bed": {
    "value": 22.1637,
    "scatter": 0.0000039,
    "read": "2026-11-19",
@@ -1835,7 +1835,7 @@
    },
    "accepted": "the neural stage of @audio/chain 0.7.1 with the default mix of neural-denoise 0.8.1, which audio 2.18 takes: what the model took comes back 18 dB down under the voice and wherever its output reads as voice, the floor of 60 dB x intensity in the pauses alone, where chain 0.6 took the bed 60 dB down everywhere: 22.16 dB under the voice against 33.05"
   },
-  "voice in moving noise 5 dB: auto/estoi": {
+  "voice in moving noise 5 dB: enhance/estoi": {
    "value": 0.6179,
    "scatter": 0,
    "read": "2026-11-22",
@@ -1846,7 +1846,7 @@
     "audio": "2.19.1"
    }
   },
-  "voice in moving noise 5 dB: auto/lost": {
+  "voice in moving noise 5 dB: enhance/lost": {
    "value": 10.9005,
    "scatter": 0,
    "read": "2026-11-19",
@@ -1857,7 +1857,7 @@
     "audio": "2.17.0"
    }
   },
-  "voice in moving noise 5 dB: auto/shown": {
+  "voice in moving noise 5 dB: enhance/shown": {
    "value": 0,
    "scatter": 0,
    "read": "2026-11-20",
@@ -1868,7 +1868,7 @@
     "audio": "2.18.1"
    }
   },
-  "voice in moving noise 5 dB: auto/sisdr": {
+  "voice in moving noise 5 dB: enhance/sisdr": {
    "value": 8.701,
    "scatter": 4.4e-8,
    "read": "2026-11-19",
@@ -2021,63 +2021,6 @@
    },
    "accepted": "the default mix of neural-denoise 0.8.1, which audio 2.18 takes: the noise it gives back 18 dB down under the voice and in the pauses that read as voice lowers SI-SDR, 18.21 dB against 18.36, for the voice kept (lost 2.13 % against 2.84 %); everywhere: true reads 18.36 again"
   },
-  "voice in pink noise 5 dB: auto/bed": {
-   "value": 35.8143,
-   "scatter": 8.6e-7,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.17.0"
-   },
-   "accepted": "the neural stage of @audio/chain 0.7.1 with the default mix of neural-denoise 0.8.1, which audio 2.18 takes: what the model took comes back 18 dB down under the voice and wherever its output reads as voice, the floor of 60 dB x intensity in the pauses alone, where chain 0.6 took the bed 60 dB down everywhere: 35.81 dB under the voice against 35.94"
-  },
-  "voice in pink noise 5 dB: auto/estoi": {
-   "value": 0.6331,
-   "scatter": 0,
-   "read": "2026-11-22",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.2",
-    "audio": "2.19.1"
-   }
-  },
-  "voice in pink noise 5 dB: auto/lost": {
-   "value": 12.3223,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.17.0"
-   }
-  },
-  "voice in pink noise 5 dB: auto/shown": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-20",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.18.1"
-   }
-  },
-  "voice in pink noise 5 dB: auto/sisdr": {
-   "value": 8.7804,
-   "scatter": 3.9e-8,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.17.0"
-   },
-   "accepted": "the neural stage of @audio/chain 0.7.1 with the default mix of neural-denoise 0.8.1, which audio 2.18 takes, gives back 18 dB down what the model took under the voice, where chain 0.6 took it 60 dB down: SI-SDR 8.78 dB against 9.16, for the voice kept (lost 12.32 % against 14.69 %)"
-  },
   "voice in pink noise 5 dB: deepfilter/bed": {
    "value": 23.7504,
    "scatter": 0.0000021,
@@ -2124,6 +2067,63 @@
     "audio": "2.17.0"
    },
    "accepted": "the default mix of neural-denoise 0.8.1, which audio 2.18 takes: the noise it gives back 18 dB down under the voice and in the pauses that read as voice lowers SI-SDR, 11.91 dB against 12.73, for the voice kept (lost 7.82 % against 10.90 %); everywhere: true reads 12.73 again"
+  },
+  "voice in pink noise 5 dB: enhance/bed": {
+   "value": 35.8143,
+   "scatter": 8.6e-7,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.17.0"
+   },
+   "accepted": "the neural stage of @audio/chain 0.7.1 with the default mix of neural-denoise 0.8.1, which audio 2.18 takes: what the model took comes back 18 dB down under the voice and wherever its output reads as voice, the floor of 60 dB x intensity in the pauses alone, where chain 0.6 took the bed 60 dB down everywhere: 35.81 dB under the voice against 35.94"
+  },
+  "voice in pink noise 5 dB: enhance/estoi": {
+   "value": 0.6331,
+   "scatter": 0,
+   "read": "2026-11-22",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.2",
+    "audio": "2.19.1"
+   }
+  },
+  "voice in pink noise 5 dB: enhance/lost": {
+   "value": 12.3223,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.17.0"
+   }
+  },
+  "voice in pink noise 5 dB: enhance/shown": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-20",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.18.1"
+   }
+  },
+  "voice in pink noise 5 dB: enhance/sisdr": {
+   "value": 8.7804,
+   "scatter": 3.9e-8,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.17.0"
+   },
+   "accepted": "the neural stage of @audio/chain 0.7.1 with the default mix of neural-denoise 0.8.1, which audio 2.18 takes, gives back 18 dB down what the model took under the voice, where chain 0.6 took it 60 dB down: SI-SDR 8.78 dB against 9.16, for the voice kept (lost 12.32 % against 14.69 %)"
   },
   "voice in pink noise 5 dB: neural-denoise/bed": {
    "value": 23.7504,
@@ -2172,28 +2172,6 @@
    },
    "accepted": "the default mix of neural-denoise 0.8.1, which audio 2.18 takes: the noise it gives back 18 dB down under the voice and in the pauses that read as voice lowers SI-SDR, 11.91 dB against 12.73, for the voice kept (lost 7.82 % against 10.90 %); everywhere: true reads 12.73 again"
   },
-  "word: auto/lost": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-19",
-   "with": {
-    "@audio/chain": "0.6.0",
-    "@audio/denoise-detect": "0.7.1",
-    "@audio/neural-denoise": "0.7.0",
-    "audio": "2.16.1"
-   }
-  },
-  "word: auto/shown": {
-   "value": 0,
-   "scatter": 0,
-   "read": "2026-11-20",
-   "with": {
-    "@audio/chain": "0.7.1",
-    "@audio/denoise-detect": "0.8.1",
-    "@audio/neural-denoise": "0.8.1",
-    "audio": "2.18.1"
-   }
-  },
   "word: deepfilter/lost": {
    "value": 0,
    "scatter": 0,
@@ -2208,6 +2186,28 @@
    "scatter": 0,
    "read": "2026-11-20",
    "with": {
+    "@audio/neural-denoise": "0.8.1",
+    "audio": "2.18.1"
+   }
+  },
+  "word: enhance/lost": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-19",
+   "with": {
+    "@audio/chain": "0.6.0",
+    "@audio/denoise-detect": "0.7.1",
+    "@audio/neural-denoise": "0.7.0",
+    "audio": "2.16.1"
+   }
+  },
+  "word: enhance/shown": {
+   "value": 0,
+   "scatter": 0,
+   "read": "2026-11-20",
+   "with": {
+    "@audio/chain": "0.7.1",
+    "@audio/denoise-detect": "0.8.1",
     "@audio/neural-denoise": "0.8.1",
     "audio": "2.18.1"
    }

@@ -466,7 +466,7 @@ test('rnnoise, deepfilter: without @audio/neural-denoise each names the package,
 	// a bundle's literal loaders (audio.import = spec => loaders[spec]()) throw as they are asked for a file they lack
 	await withImport((spec, orig) => { if (spec === '@audio/neural-denoise/package.json') throw new TypeError('loaders[spec] is not a function'); return orig(spec) }, async () =>
 		ok(await denoiser('deepfilter'), 'a loader that throws for its package.json: its mixback() asked, taken'))
-})
+}, { timeout: 60000 })  // three plans of the take, a second each, and three renders: 4 s here, past the default 5 s on a CI runner (its Node 20 job); a test timed out goes on under its stub, which the tests after it then meet
 
 ;(neural ? test : test.skip)('rnnoise: the noise floor drops by the limit and no further, speech keeps its level', NEURAL_RUN, async () => {
 	let { clean, dirty } = take(), D = (await import('@audio/neural-denoise/audio')).rnnoise.params.limit.default
