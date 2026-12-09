@@ -889,6 +889,70 @@ test('fade — adjustable: start/end preserved through curve shorthand and out-o
   t.almost(outNamed[99], outNeg[99], 1e-6, 'fade({out, start, end}) end')
 })
 
+// A fade in and a fade out written as one have a level each of the two: `start` is the one the fade in comes up from,
+// `end` the one the fade out goes down to, the sound between them at its own level (given both, neither was read: the
+// sound came in from 0 and went out to 0). The values: a level fade is start + (end − start)·u at u of its way, as
+// fade(d, { start, end }) is held above; then every way of writing the two against the two written one by one
+test('fade — in and out as one: start the level the fade in comes from, end the level the fade out goes to', async t => {
+  let sr = 1000, one = () => audio.from([new Float32Array(sr).fill(1)], { sampleRate: sr })
+  let apart = (x, y) => x.length === y.length ? x.reduce((m, v, i) => Math.max(m, Math.abs(v - y[i])), 0) : Infinity
+  let [pair] = await one().fade(.25, .25, { start: .2, end: .8 }).read()
+  t.almost(pair[0], .2, 1e-6, 'comes in from 0.2')
+  t.almost(pair[125], .6, 1e-6, 'half way up: 0.2 + 0.8 / 2')
+  t.ok(pair.subarray(250, 750).every(v => v === 1), 'between the two, as it was')
+  t.almost(pair[875], .9, 1e-6, 'half way down: 1 − 0.2 / 2')
+  t.almost(pair[999], .8 + .2 / 250, 1e-6, 'goes out to 0.8, its last sample one short of it')
+  for (let [name, as, by] of [
+    ['fade(in, out, { start, end })', a => a.fade(.25, .25, { start: .2, end: .8 }), a => a.fade(.25, { start: .2 }).fade(-.25, { end: .8 })],
+    ['fade({ in, out, curve, start, end })', a => a.fade({ in: .25, out: .5, curve: 'cos', start: .2, end: .8 }), a => a.fade(.25, 'cos', { start: .2 }).fade(-.5, 'cos', { end: .8 })],
+    ['end alone: the fade in as ever', a => a.fade(.25, -.5, 'exp', { end: .5 }), a => a.fade(.25, 'exp').fade(-.5, 'exp', { end: .5 })],
+    ['start alone, with mid', a => a.fade(.25, .25, { start: .5, mid: .25 }), a => a.fade(.25, { start: .5, mid: .25 }).fade(-.25, { mid: .25 })],
+    ['neither: as ever', a => a.fade(.25, .25), a => a.fade(.25).fade(-.25)],
+    ['the fade in of no length: the fade out\'s end', a => a.fade(0, .25, { start: .2, end: .8 }), a => a.fade(-.25, { end: .8 })],
+    ['the two longer than half the sound, over one another', a => a.fade(.75, .75, { start: .2, end: .8 }), a => a.fade(.75, { start: .2 }).fade(-.75, { end: .8 })]
+  ]) t.is(apart((await as(one()).read())[0], (await by(one()).read())[0]), 0, name)
+})
+
+// A fade's length is a time as `at` is (audio.d.ts Time: seconds, or text as core.js parseTime reads it, a duration
+// with its unit or a timecode): text is the seconds it says wherever a length stands, and what stands where `out` does
+// and is no time is the curve's name. Each against the same written in seconds (text gave NaN for every sample, the
+// length never read); a length that is no time is refused as any time is; a fade out by text holds a live source's end
+// back as one in seconds does
+test('fade — a length as text is the seconds it says: in, out, both, beside a curve, in the options', async t => {
+  let sr = 1000, one = () => audio.from([new Float32Array(sr).fill(1)], { sampleRate: sr })
+  let apart = (x, y) => x.length === y.length ? x.reduce((m, v, i) => Math.max(m, Math.abs(v - y[i])), 0) : Infinity
+  for (let [name, as, by] of [
+    ["fade('250ms')", a => a.fade('250ms'), a => a.fade(.25)],
+    ["fade('-250ms')", a => a.fade('-250ms'), a => a.fade(-.25)],
+    ["fade('0.25')", a => a.fade('0.25'), a => a.fade(.25)],
+    ["fade('0:01')", a => a.fade('0:01'), a => a.fade(1)],
+    ["fade('250ms', '0.5s')", a => a.fade('250ms', '0.5s'), a => a.fade(.25, .5)],
+    ["fade('250ms', '-0.5s')", a => a.fade('250ms', '-0.5s'), a => a.fade(.25, .5)],
+    ["fade('250ms', 'cos')", a => a.fade('250ms', 'cos'), a => a.fade(.25, 'cos')],
+    ["fade('250ms', '500ms', 'exp')", a => a.fade('250ms', '500ms', 'exp'), a => a.fade(.25, .5, 'exp')],
+    ["fade({ in: '250ms', curve: 'log' })", a => a.fade({ in: '250ms', curve: 'log' }), a => a.fade(.25, 'log')],
+    ["fade({ out: '250ms', start, end })", a => a.fade({ out: '250ms', start: .8, end: .2 }), a => a.fade(-.25, { start: .8, end: .2 })],
+    ["fade('250ms', { at: '500ms', start, end })", a => a.fade('250ms', { at: '500ms', start: 1, end: .3 }), a => a.fade(.25, { at: .5, start: 1, end: .3 })]
+  ]) t.is(apart((await as(one()).read())[0], (await by(one()).read())[0]), 0, name)
+  await t.rejects(() => one().fade('soon').read(), /Invalid time: soon/, 'no time: refused')
+  // the edit stays as it was written, read as often as it is; another in its place is that one; no samples, none
+  let kept = one().fade('250ms', '0.5s', { start: .2 }), [first] = await kept.read()
+  t.is(kept.edits[0][1], { start: .2, in: '250ms', out: '0.5s' }, 'the edit as written')
+  t.is(apart((await kept.read())[0], first), 0, 'read again: the same')
+  kept.undo()
+  t.is(apart((await kept.fade('500ms').read())[0], (await one().fade(.5).read())[0]), 0, 'another fade in its place: that one')
+  t.is((await audio.from([new Float32Array(0)], { sampleRate: sr }).fade('250ms', '250ms', { start: .2, end: .8 }).read())[0].length, 0, 'a sound of no samples: none')
+  // (a fade in and a fade out, each with its level, their lengths text: the fade out is held to the file's end)
+  let file = await audio(lenaPath), [dry] = await file.read(), [whole] = await file.clone().fade(.25, .5, { start: .2, end: .5 }).read(), parts = []
+  for await (let b of audio(lenaPath).fade('250ms', '500ms', { start: .2, end: .5 })) parts.push(b[0].slice())
+  let live = new Float32Array(parts.reduce((n, p) => n + p.length, 0)), k = 0
+  for (let p of parts) { live.set(p, k); k += p.length }
+  t.is(apart(live, whole), 0, 'streamed as its file decodes: the samples of the file read whole')
+  t.ok(dry[0] !== 0 && dry.at(-1) !== 0, 'the file\'s first and last samples are not silence')
+  t.almost(live[0] / dry[0], .2, 1e-3, 'its first sample at the level it comes in from')
+  t.almost(live.at(-1) / dry.at(-1), .5, 1e-3, 'its last at the level it goes out to')
+})
+
 test('reverse', async t => {
   let ch = new Float32Array([1, 2, 3, 4, 5])
   let a = audio.from([ch])

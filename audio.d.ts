@@ -288,7 +288,11 @@ export interface AudioInstance {
   gain(value: number | ((t: number) => number), opts?: { at?: Time, duration?: Time, d?: Time, mix?: Mix, channel?: number | number[], unit?: 'db' | 'linear' }): this
   /** Fade in (positive) / out (negative). Adjustable: start/end gain levels (0..1) and mid — position of the half-amplitude point within the fade */
   fade(duration: Time, curve?: 'linear' | 'exp' | 'log' | 'cos', opts?: { at?: Time, start?: number, end?: number, mid?: number }): this
-  fade(fadeIn: Time, fadeOut: Time, curve?: 'linear' | 'exp' | 'log' | 'cos'): this
+  fade(duration: Time, opts: { at?: Time, curve?: 'linear' | 'exp' | 'log' | 'cos', start?: number, end?: number, mid?: number }): this
+  /** A fade in, then a fade out ending where the sound does: `start` the level the first comes up from, `end` the one the second goes down to */
+  fade(fadeIn: Time, fadeOut: Time, curve?: 'linear' | 'exp' | 'log' | 'cos', opts?: { start?: number, end?: number, mid?: number }): this
+  fade(fadeIn: Time, fadeOut: Time, opts: { curve?: 'linear' | 'exp' | 'log' | 'cos', start?: number, end?: number, mid?: number }): this
+  fade(opts: { in?: Time, out?: Time, at?: Time, curve?: 'linear' | 'exp' | 'log' | 'cos', start?: number, end?: number, mid?: number }): this
   reverse(opts?: { at?: Time, duration?: Time, d?: Time }): this
   /** Mix another source in at `at`, `gain` dB (FFmpeg amix weights) */
   mix(other: AudioSource, opts?: { at?: Time, duration?: Time, d?: Time, gain?: number }): this

@@ -37,7 +37,13 @@ const fade = (input, output, ctx) => {
   }
 }
 
-import audio from '../core.js'
+import audio, { parseTime } from '../core.js'
+
+// an edit's options, those given
+const given = o => { for (let k in o) if (o[k] == null) delete o[k]; return o }
+// text that says a time, in seconds (core.js parseTime); nothing for what says none
+const time = v => { try { return parseTime(v) } catch {} }
+
 audio.op('fade', {
   params: ['in', 'out', 'curve'],
   // the level along a fade in, 0..1 over 0..1, by the name `curve` takes: audio.op('fade').curves
@@ -45,19 +51,18 @@ audio.op('fade', {
   ranged: true,
   holdback: (o, sr) => o.in < 0 && o.at == null ? -o.in * sr : 0,  // a fade-out ends where the audio does
   process: fade,
-  expand: (ctx) => {
-    let levels = {
-      ...(ctx.start != null && { start: ctx.start }),
-      ...(ctx.end != null && { end: ctx.end }),
-      ...(ctx.mid != null && { mid: ctx.mid }),
-    }
-    // fade(in, curve): a curve name in the `out` slot
-    if (typeof ctx.out === 'string') return [['fade', { in: ctx.in, curve: ctx.out, ...levels }]]
-    if (typeof ctx.out !== 'number') return null
-    let base = { ...(ctx.curve && { curve: ctx.curve }), ...(ctx.mid != null && { mid: ctx.mid }) }
-    let edits = []
-    if (typeof ctx.in === 'number') edits.push(['fade', { in: ctx.in, ...base }])
-    edits.push(['fade', { in: -Math.abs(ctx.out), ...base, ...(typeof ctx.in !== 'number' && levels) }])
-    return edits
+  // The ways a fade is written, each as fades of one length `in` (under 0: out), with the curve and the levels given.
+  // A length is seconds, or text as any time is ('250ms', '0:02'); what stands where `out` does and says no time is
+  // the curve's name: fade(in, curve). `in` and `out` both are a fade in, then a fade out ending where the audio does,
+  // with a level each: `start` the one the first comes up from, `end` the one the second goes down to. `out` alone is
+  // one fade out, both levels its own. Null: one fade, its length in seconds, as it is
+  expand: ({ in: i, out, curve, start, end, mid }) => {
+    if (out == null && typeof i !== 'string') return null
+    if (typeof out === 'string' && time(out) == null) [curve, out] = [out]
+    i = parseTime(i)
+    if (out == null) return [['fade', given({ in: i, curve, start, end, mid })]]
+    out = -Math.abs(parseTime(out))
+    if (i == null) return [['fade', given({ in: out, curve, start, end, mid })]]
+    return [['fade', given({ in: i, curve, start, mid })], ['fade', given({ in: out, curve, end, mid })]]
   }
 })
