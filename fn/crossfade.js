@@ -62,13 +62,14 @@ audio.op('crossfade', {
     if (!source?.pages) source = audio.from(source, { sampleRate: ctx.sampleRate })
 
     let srcDur = source.duration
+    let effDur = Math.max(0, Math.min(dur, ctx.totalDuration, srcDur))
     // at = absolute position where crossfade starts (before pad extends the tail).
     // pad appends silence after existing content, so absolute positions are stable.
-    let at = Math.max(0, ctx.totalDuration - dur)
+    let at = ctx.totalDuration - effDur
 
     return [
-      ['pad', { before: 0, after: Math.max(0, srcDur - dur) }],
-      ['crossfade', { source, at, fadeDuration: dur, curve, duration: srcDur }],
+      ['pad', { before: 0, after: srcDur - effDur }],
+      ['crossfade', { source, at, fadeDuration: effDur, curve, duration: srcDur }],
     ]
   },
   process: crossfade,

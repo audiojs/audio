@@ -997,6 +997,27 @@ test('crossfade — different amplitudes', async t => {
   t.ok(Math.abs(pcm[0][Math.round(1.25 * sr)] - 0.3) < 0.01, 'after: 0.3')
 })
 
+test('crossfade clamps duration longer than either track', async t => {
+  let sr = 1000
+  let shortA = audio.from([new Float32Array(500).fill(1)], { sampleRate: sr })
+  let longB = audio.from([new Float32Array(2000).fill(0.25)], { sampleRate: sr })
+  shortA.crossfade(longB, 1.0, 'linear')
+  let [out1] = await shortA.read()
+  t.is(out1.length, 2000, 'full length of longer source preserved')
+  t.ok(Math.abs(out1[0] - 1) < 0.01, 'starts at track A')
+  t.ok(Math.abs(out1[250] - 0.625) < 0.02, 'midpoint halfway between 1 and 0.25')
+  t.ok(Math.abs(out1[1999] - 0.25) < 0.01, 'tail keeps full track B')
+
+  let longA = audio.from([new Float32Array(1000).fill(1)], { sampleRate: sr })
+  let shortB = audio.from([new Float32Array(200).fill(0.25)], { sampleRate: sr })
+  longA.crossfade(shortB, 0.5, 'linear')
+  let [out2] = await longA.read()
+  t.is(out2.length, 1000, 'duration matches longer track A')
+  t.ok(Math.abs(out2[500] - 1) < 0.01, 'before overlap stays track A')
+  t.ok(Math.abs(out2[900] - 0.625) < 0.02, 'midpoint of clamped 0.2s crossfade')
+  t.ok(Math.abs(out2[999] - 0.25) < 0.02, 'ends at track B without track A resuming')
+})
+
 test('crossfade — linear curve', async t => {
   let sr = 44100
   let a = audio.from([new Float32Array(sr).fill(1)], { sampleRate: sr })
