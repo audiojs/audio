@@ -5495,6 +5495,19 @@ test('repeat — out-of-range at clamps gracefully', async t => {
   t.ok(b.duration >= 1, 'past-end at still valid')
 })
 
+test('repeat: duration past end clamps without silence gaps', async t => {
+  let sr = 44100
+  let ch = new Float32Array(sr).fill(1)
+  let a = audio.from([ch], { sampleRate: sr })
+  a.repeat(2, { at: 0.5, duration: 10 })
+  t.ok(Math.abs(a.duration - 2) < 0.001, `clamped duration 2s (got ${a.duration.toFixed(3)})`)
+  let pcm = await a.read()
+  t.ok(Math.abs(pcm[0][sr + 100] - 1) < 0.01, 'first repeat starts at 1s')
+  t.ok(Math.abs(pcm[0][Math.floor(sr * 1.5) + 100] - 1) < 0.01, 'second repeat starts at 1.5s')
+  let neg = audio.from([ch], { sampleRate: sr }).repeat(-1)
+  t.is(neg.duration, 1, 'negative times keeps original audio')
+})
+
 test('audio.from(interleaved Int16Array) — stereo deinterleave', async t => {
   let n = 100
   let int16 = new Int16Array(n * 2)
