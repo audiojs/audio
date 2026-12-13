@@ -1,6 +1,6 @@
 # Assets
 
-What the repl loads beside its own modules. `npm run serve` builds them and serves the repository; the repl
+What the editor loads beside its own modules. `npm run serve` builds them and serves the repository; the editor
 is at `/app/`. The bundles below are not in git: `node .site-build.js` makes them, as Pages does before it deploys,
 the Mac app's server as it starts, and a test before it runs.
 
@@ -12,18 +12,18 @@ the Mac app's server as it starts, and a test before it runs.
   Encoder licenses are in `LICENSE-encode-*.txt`, `LICENSE-libflacjs.txt`, and `LICENSE-wasm-media-encoders.txt`.
 - `window-function.js` and `periodic-function.js` bundle the installed window-function 3.0.3 and periodic-function 2.1.2 (both MIT)
   for `logo/logo.js`, which draws the logo: one sine cycle through a Hann window, filled with a gradient rectangle bent
-  to the waveform. `logo/motion.js` makes it answer the hand, in the repl's bar and on audio.js.org's home: it stirs
+  to the waveform. `logo/motion.js` makes it answer the hand, in the editor's bar and on audio.js.org's home: it stirs
   when hovered near its middle, turns under a drag and spins on, and a tap changes its waveform. Their lab, any signal
   through any window, is audio.js.org/lab/logo/ (audiojs/audiojs.github.io). `node .site-build.js` refreshes the bundles too.
 - `sprae.js` is the standalone Sprae 13.9.4 ES module, `dist/sprae.js` from the npm package.
   Its MIT license is included as `LICENSE-sprae.txt`.
-- `tokens.css` holds the colors, type, spacing and motion shared by the repl, audio.js.org and the logo's lab; `logo.svg` is the static mark and tab icon.
+- `tokens.css` holds the colors, type, spacing and motion shared by the editor, audio.js.org and the logo's lab; `logo.svg` is the static mark and tab icon.
 - `codemirror.js` bundles the installed CodeMirror 6 and Lezer packages (MIT) the editor's code pane needs: state, view, commands,
   the JavaScript language, completion, lint, search. Licenses are at the end of the file. `node .site-build.js` refreshes it.
 - `gl-waveform.js` and `gl-spectrogram.js` are the installed gl-waveform 5 and gl-spectrogram 2 (both MIT), the WebGL2 waveform
   and spectrogram (FFT and reassignment on the GPU) the editor draws with, each one module. `node .site-build.js` copies them.
-- The repl's engine is built into `app/dist/`, which git ignores: `worker.js` and a chunk per plugin and codec, loaded on first use.
-  `node .site-build.js` builds it; the repl must be built before it is served.
+- The editor's engine is built into `app/dist/`, which git ignores: `worker.js` and a chunk per plugin and codec, loaded on first use.
+  `node .site-build.js` builds it; the editor must be built before it is served.
 - `geist.woff2` is the Geist variable Latin font, with its OFL license included.
 - `wavefont.woff2` is the variable Wavefont from the local Wavefont 3.6.0 project;
   its SIL Open Font License is included as `OFL-wavefont.txt`.

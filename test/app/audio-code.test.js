@@ -1,4 +1,4 @@
-// <audio-code> (elements/code.js): the repl's script alone, drawn as the editor draws it before CodeMirror comes and once
+// <audio-code> (elements/code.js): the editor's script alone, drawn as the editor draws it before CodeMirror comes and once
 // it is in, CodeMirror loaded only once a reader reaches for it, its text a property and its changes an event. The
 // reference for how each character is drawn is the editor's own: the words syntax.js finds in the parser's tree, in
 // the screen's skin (theme.js skin over themes/screen.json, which skin.css writes out for the first paint), as

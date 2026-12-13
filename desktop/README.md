@@ -1,6 +1,6 @@
 # Audio.app
 
-The repl as a Mac app. Recording and export use the repl's existing flow.
+The editor as a Mac app. Recording and export use the editor's existing flow.
 
 ```sh
 npm run app

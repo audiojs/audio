@@ -208,7 +208,7 @@ audio.fn.record = function () { throw new Error('Record with the Record button; 
 
 const isAudio = value => value != null && typeof value === 'object' && typeof value.read === 'function' && Array.isArray(value.edits)
 // a source by its address: a URL, or a path from the site's root, as a page names its own files (a page on that site
-// embedding the repl, its sound beside it)
+// embedding the editor, its sound beside it)
 const address = name => /^(https?|data|blob):/.test(name) ? name : /^\/(?!\/)/.test(name) ? new URL(name, location.origin).href : null
 const load = name => {
   const file = files.get(name)
@@ -281,8 +281,8 @@ function inspect(value, depth = 0) {
 // Where in the script something happened: the line and column of the first frame in the script's own source a stack
 // names, or null
 let lineOffset = 0
-try { new AsyncFunction('throw new Error()\n//# sourceURL=repl-probe.js')().catch(e => { lineOffset = +(e.stack?.match(/repl-probe\.js:(\d+)/)?.[1] ?? 1) - 1 }) } catch {}
-const placeIn = stack => { const at = stack?.match(/repl\.js:(\d+):(\d+)/); return at && { line: +at[1] - lineOffset, column: +at[2] } }
+try { new AsyncFunction('throw new Error()\n//# sourceURL=script-probe.js')().catch(e => { lineOffset = +(e.stack?.match(/script-probe\.js:(\d+)/)?.[1] ?? 1) - 1 }) } catch {}
+const placeIn = stack => { const at = stack?.match(/(?<![\w\/.-])script\.js:(\d+):(\d+)/); return at && { line: +at[1] - lineOffset, column: +at[2] } }
 // What the page gets of an error: its words; where in the script it happened, its own first frame there, or `at`, the
 // call that made the step that raised it as the chain rendered (rendering); the op that raised it (core.js blame); a
 // file the page never had
@@ -318,7 +318,7 @@ async function execute({ id, code, names = [], tab = null, peaks = 0, preview = 
     const started = performance.now()
     const guard = () => { if (performance.now() - started > LOOP_LIMIT) throw new RangeError(`A loop ran for ${LOOP_LIMIT / 1000} s; stopped it.`) }
     // Scripts see `audio`, `console` (to the page's console) and `files`, the names of the open files.
-    let value = await new AsyncFunction('audio', 'console', 'files', '__loop', '__out', code + '\n//# sourceURL=repl.js')(api, console, [...files.keys()], guard, out), layers = null
+    let value = await new AsyncFunction('audio', 'console', 'files', '__loop', '__out', code + '\n//# sourceURL=script.js')(api, console, [...files.keys()], guard, out), layers = null
     // tracks, each a sound by its name; one alone is the output as any value is
     if (value instanceof Out) {
       const sounds = value.tracks ? Object.entries(value.value).filter(([, a]) => isAudio(a)) : []
@@ -1515,7 +1515,7 @@ async function voice({ output, muted, ...as }) {
 const RUNS = 1000
 async function evaluate({ code, steps = [], tab, track }) {
   const r = await settled(tab), made = [], keep = a => (made.push(a), a), memo = []
-  const run = new AsyncFunction('audio', 'out', 'src', 'step', '__loop', '__out', code + '\n//# sourceURL=repl.js')
+  const run = new AsyncFunction('audio', 'out', 'src', 'step', '__loop', '__out', code + '\n//# sourceURL=script.js')
   const base = r?.length ? keep(r.sound.clone()) : null, src = r && sources.get(r.names[0])
   try {
     // each run on copies of its own, which its edits change alone
@@ -1632,7 +1632,7 @@ function staged(script) {
     const guard = () => { if (performance.now() - started > LOOP_LIMIT) throw new RangeError(`A loop ran for ${LOOP_LIMIT / 1000} s; stopped it.`) }
     try {
       for (const name of names) open(name)
-      let a = await new AsyncFunction('audio', 'console', 'files', '__loop', '__out', code + '\n//# sourceURL=repl.js')(scoped(track), QUIET, [...files.keys()], guard, out)
+      let a = await new AsyncFunction('audio', 'console', 'files', '__loop', '__out', code + '\n//# sourceURL=script.js')(scoped(track), QUIET, [...files.keys()], guard, out)
       if (a instanceof Out) a = a.master?.value ?? a.value
       if (!isAudio(a)) a = created.findLast(x => !x._?.disposed)
       if (!isAudio(a)) throw new Error('No sound at this edit')

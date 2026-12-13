@@ -1457,8 +1457,8 @@ Options:
   --help, -h    Show this help (or after an op: audio gain --help)
   --version, -v Show version
   --completions SHELL  Print tab-completion script (zsh, bash, fish)
-  --mcp         Serve this CLI to AI agents as an MCP tool (stdio); --repl adds the repl's tools, through the bridge
-  --bridge      Let AI agents edit the sound open in the repl, and its chat talk to yours: Claude Code, Codex, Pi, any ACP agent (127.0.0.1:7777)
+  --mcp         Serve this CLI to AI agents as an MCP tool (stdio); --editor adds the editor's tools, through the bridge
+  --bridge      Let AI agents edit the sound open in the editor, and its chat talk to yours: Claude Code, Codex, Pi, any ACP agent (127.0.0.1:7777)
   --plugins     The native plugins @audio/host finds (VST3, CLAP, AU, LV2); --plugins NAME, one's parameters for \`plugin NAME key:value\`
   --devices     The inputs and outputs (--json); record from one with --device NAME, play to one with play device:NAME
 

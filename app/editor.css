@@ -1096,7 +1096,7 @@ html.embed .app .panes { --panel: clamp(320px, 46vw, 560px); margin: 0; border-r
 /* with no sound to edit, dimmed, the keys still theirs */
 .embed-chain :is(.chain-edit, .chain-add)[aria-disabled="true"] { opacity: .35; cursor: default; }
 /* at the row's right end, aligned there: the history (none with no history; then both, in their places, the one that
-   cannot act dimmed); the save, its icon and its word; then the way to the repl, its mark alone, the last thing on the
+   cannot act dimmed); the save, its icon and its word; then the way to the editor, its mark alone, the last thing on the
    row */
 .head-end { display: flex; flex: none; align-items: center; gap: 1px; margin-left: auto; }
 .view-head > .head-end ~ .embed-open { margin-left: 0; }
@@ -1280,7 +1280,7 @@ html.embed[data-ground] .app .panes > .status { padding-left: 0; }
 html.embed[data-ground] .plot .fade { background: var(--ground); }
 /* there its words are the page's, one ink: the slab's greys, made to step back on the slab, read on a page's ground as
    words half gone, so each (a name, a figure, a label of the picture's, an icon) is the ink the time is; what is off
-   stays dimmed. The way to the repl, with no brighter ink to take, takes a ground under the hand as the others do */
+   stays dimmed. The way to the editor, with no brighter ink to take, takes a ground under the hand as the others do */
 html.embed[data-ground] :is(.view-head, .view-slab, .status) { --color-screen-soft: var(--color-screen-ink); --color-screen-muted: var(--color-screen-ink); --color-screen-line-number: var(--color-screen-ink); }
 /* but an edit's values in the chain: the soft ink still, as its tab has them while its settings are open, so what a
    press sets reads apart from the name, at rest, under the hand and focused */
@@ -1320,7 +1320,7 @@ html[data-font="sans"] :is(.menubar-list .menu-row, .found-row) { min-height: 32
 html[data-font="sans"] .step-body :is(.step-about, .param label, .param output, .choices button, .step-more, .step-more span, .step-bypass, .step-remove) { font-size: var(--text-sm); }
 /* the frame as wide as the page (?ui= inset, a length, or two: --inset its left side's, --inset-end its right's,
    the same where one is given): the picture from side to side of it; over and under it the sound's name, the way
-   to the repl and the bar, standing in from its sides as far as the page's text does, the first mark of each on
+   to the editor and the bar, standing in from its sides as far as the page's text does, the first mark of each on
    that line and the last on the other (a button's own room about its mark taken back, never past the frame's edge) */
 html.embed[data-inset] .app .panes > :is(.view-head, .status) { padding-inline: var(--inset) var(--inset-end); }
 html.embed[data-inset] .app .status-end { padding-right: 0; }
@@ -1334,7 +1334,7 @@ html.embed[data-inset] .embed-open { margin-right: calc(-1 * min(6px, var(--inse
 html.embed[data-inset]:is(:not([data-controls]), [data-controls~="play"]) .status-main > .deck-slot:first-of-type { margin-left: calc(-1 * min(17px, var(--inset))); }
 html.embed[data-inset]:is(:not([data-controls]), [data-controls~="history"]):not([data-controls~="save"]) .status .history { margin-right: calc(-1 * min(5px, var(--inset-end))); }
 html.embed[data-inset][data-controls~="save"] .status .embed-save { margin-right: calc(-1 * min(5px, var(--inset-end))); }
-/* (the row over the picture's right end, with the edits the chain and no way to the repl after it: the save's word on the line) */
+/* (the row over the picture's right end, with the edits the chain and no way to the editor after it: the save's word on the line) */
 html.embed[data-inset][data-controls~="save"]:not([data-controls~="link"]) .head-end .embed-save { margin-right: calc(-1 * min(8px, var(--inset-end))); }
 /* the parts the page shows (?controls=, index.html), each by its name; without the list, all but the files' buttons,
    the view's switch and a selection's fork (takes started there: an editor's, not a figure's). A level word (level, peak, rms, loudness) shows the readout, reading that. Record left out, its slot

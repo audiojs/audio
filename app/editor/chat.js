@@ -152,7 +152,7 @@ export function chatKey(event) { if (event.key === 'Enter' && !event.shiftKey) {
 let following = true
 
 // The bridge, connected if it has a key, whether the page shows the agent's line or not (config.js AGENTED): the page's
-// tools are an agent's through it too (bin/mcp.js --repl), asked from the agent's own terminal
+// tools are an agent's through it too (bin/mcp.js --editor), asked from the agent's own terminal
 export function wire() {
   bridge = agent({
     tools: Object.fromEntries(Object.entries(page).map(([tool, f]) => [tool, async args => {

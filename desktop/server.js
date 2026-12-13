@@ -1,4 +1,4 @@
-/** Serve the repl and local media files for Audio.app on 127.0.0.1. */
+/** Serve the editor and local media files for Audio.app on 127.0.0.1. */
 import { createServer } from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { createReadStream, fstatSync } from 'node:fs'

@@ -1,6 +1,6 @@
 // The website as deployed, in a browser: node test/live.js [URL] (default https://audio.js.org/audio/), or --local: this
-// checkout's site, as Pages deploys it (.site-build.js site: the repl's page minified), served before a deploy
-// (CI's browser suites), so the checks keep up with the page. Its root leads to the repl; the repl opens on an
+// checkout's site, as Pages deploys it (.site-build.js site: the editor's page minified), served before a deploy
+// (CI's browser suites), so the checks keep up with the page. Its root leads to the editor; the editor opens on an
 // empty tab, its ways in offered, and a link's script opens its sound, decoded and measured: what a visitor sees first,
 // from the files the server actually serves (CI builds them; a page that loads one of them from a path the deploy left
 // out hangs at "Decoding…"); the home's hero loads no more than its budget.
@@ -31,7 +31,7 @@ const check = async (name, fn) => {
   finally { await page.close() }
 }
 
-await check('the repository\'s root opens the repl', async page => {
+await check('the repository\'s root opens the editor', async page => {
   await page.goto(base)
   await page.waitForURL(/\/app\/$/, { timeout: 30000 })
 })
@@ -40,16 +40,16 @@ const link = async script => base + 'app/#code=' + Buffer.from(await new Respons
 const chime = await link(`audio('chime.wav').trim().normalize(-1)`)
 // (its empty track drawn, the picture saying so: view.js blank, as test/app/run.test.js 'a first visit opens on an
 // empty tab' reads it)
-await check('repl opens on an empty tab, its ways in offered', async page => {
+await check('editor opens on an empty tab, its ways in offered', async page => {
   await page.goto(base + 'app/')
   await page.locator('.plot[data-empty]').waitFor({ timeout: 30000 })
 })
-await check('repl opens a link\'s sound, measured', async page => {
+await check('editor opens a link\'s sound, measured', async page => {
   await page.goto(chime)
   await page.locator('.readout[data-of="all"]', { hasText: 'dBFS' }).waitFor({ timeout: 60000 })
 })
 // GitHub Pages sends no COOP or COEP: sw.js adds them, so a model's wasm runs on threads
-await check('repl cross-origin isolated', async page => {
+await check('editor cross-origin isolated', async page => {
   await page.goto(chime)
   await page.waitForFunction(() => crossOriginIsolated, null, { timeout: 30000 })
   await page.locator('.readout[data-of="all"]', { hasText: 'dBFS' }).waitFor({ timeout: 60000 })

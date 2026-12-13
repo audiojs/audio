@@ -1,7 +1,7 @@
-// The repl cross-origin isolated where its host sets no headers (GitHub Pages): each of its own responses given COOP
-// and COEP, so the repl's ONNX Runtime wasm runs a model on threads (SharedArrayBuffer), not on one. COEP credentialless:
+// The editor cross-origin isolated where its host sets no headers (GitHub Pages): each of its own responses given COOP
+// and COEP, so the editor's ONNX Runtime wasm runs a model on threads (SharedArrayBuffer), not on one. COEP credentialless:
 // a found sound previews from its host as before, fetched without cookies. Others' responses pass as they are.
-// The repl's page registers it, for its folder: the page and its workers.
+// The editor's page registers it, for its folder: the page and its workers.
 const isolated = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless' }
 
 self.addEventListener('install', () => self.skipWaiting())

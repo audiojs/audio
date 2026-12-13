@@ -1,5 +1,5 @@
 // Vendors @audio/scrub's vocoder + noise, the way a held caret sounds, from its checkout at ~/projects/@audio/scrub into
-// app/scrub-voice.js: one ES module with no imports, which the repl's AudioWorklet (app/scrub.js)
+// app/scrub-voice.js: one ES module with no imports, which the editor's AudioWorklet (app/scrub.js)
 // loads as it is. The others are the lab's (audiojs.github.io/lab/scrub). Run: node .scrub-vendor.js
 import { build } from 'esbuild'
 import { homedir } from 'node:os'

@@ -1,4 +1,4 @@
-// The repl in the Mac app (app/?desktop, which loads this; editor.css lays it out): its menus to the Mac's
+// The editor in the Mac app (app/?desktop, which loads this; editor.css lays it out): its menus to the Mac's
 // menu bar, its panels' buttons to the window's toolbar, an item picked there run here.
 import { glyph } from '../app/icons.js'
 
@@ -48,7 +48,7 @@ function push() {
     if (!menus) return
     const editing = !!document.activeElement?.closest?.('input, textarea, select, [contenteditable="true"], .cm-editor')
     const toolbar = panels().map(b => ({ label: b.getAttribute('aria-label'), icon: b.querySelector('svg')?.outerHTML ?? '', selected: b.getAttribute('aria-selected') === 'true' }))
-    const title = document.title.replace(/ · audio repl$/, '')
+    const title = document.title.replace(/ · audio editor$/, '')
     post({ menus: serialize(menus), recording: !!document.querySelector('button.record.on'), editing, background: colour(), toolbar, title })
   }, 30)
 }

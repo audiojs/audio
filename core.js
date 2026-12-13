@@ -345,7 +345,7 @@ function remap(v, f) {
 /** Edits as a document holds them: ±Infinity and NaN tagged (toJSON) */
 export const jsonable = edits => remap(edits, toNumber)
 
-/** What a document's edits run as (audio(doc), the CLI's --macro): its numbers read back (form 2: an earlier form wrote
+/** What a document's edits run as (audio(doc), the CLI's --edits): its numbers read back (form 2: an earlier form wrote
  *  none, so an object so shaped there is the edit's own), a sound it holds (a mix's source, written as a document of
  *  its own, its sampleRate with it) a sound again, an earlier form's limit of none as form 3 says it (unlimited). A
  *  later form than FORM is refused, naming both. */
@@ -372,7 +372,7 @@ const NONE = {
   rnnoise: v => { let d = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(/\s*db$/i, '')) : v; return typeof d === 'number' && d <= 0 }
 }
 /** The edit `e` of an earlier form, its limit of none Infinity, which says none in form 3 (a value by place too, as an
- *  edit of an op not yet loaded holds it: { args }); an edit as [name, options] or, as the CLI's --macro reads one too,
+ *  edit of an op not yet loaded holds it: { args }); an edit as [name, options] or, as the CLI's --edits reads one too,
  *  { type | name | op, ...options } */
 function unlimited(e) {
   let pair = Array.isArray(e), o = pair ? e[1] : e, name = pair ? e[0] : plain(e) ? e.type ?? e.name ?? e.op : null

@@ -142,7 +142,7 @@ test('editor: on a phone the code opens under the picture, its button by the tab
 // held at its start and dragged, played, and the levels are never cut short, in a wide window and a narrow one (the
 // message between them is the one that gives way: it starts right after the levels, or after the note heard as the
 // sound plays, there only then)
-for (const width of [1280, 880]) test(`repl: the status bar holds still as a selection is made, scrubbed and played, a ${width}px window`, async () => {
+for (const width of [1280, 880]) test(`editor: the status bar holds still as a selection is made, scrubbed and played, a ${width}px window`, async () => {
   await page.setViewportSize({ width, height: 720 })
   await open({ edits: true })
   const still = () => page.evaluate(() => {
@@ -176,7 +176,7 @@ for (const width of [1280, 880]) test(`repl: the status bar holds still as a sel
 
 // The level by the length, what it comes to (the loop between them); the facts at the bar's right, as far apart each
 // from the next, embedded as in the whole editor; a tablet's bar, an iPad's 768 px held upright, has them all
-test('repl: the level by the length, the facts as far apart as each other, embedded or not, a tablet\'s bar showing them', async () => {
+test('editor: the level by the length, the facts as far apart as each other, embedded or not, a tablet\'s bar showing them', async () => {
   const text = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect() }
   const gaps = () => page.evaluate(text => {
     const at = new Function('return ' + text)()
@@ -205,7 +205,7 @@ test('repl: the level by the length, the facts as far apart as each other, embed
 
 // Nothing in the bar runs past its end at any width, the panel shut or open: as it narrows, its parts give way (editor.css
 // @container bar, picture), the time and the length keeping their size where they did before undo and redo came after them
-test('repl: the status bar never runs past its end, from a wide window to a phone\'s', async () => {
+test('editor: the status bar never runs past its end, from a wide window to a phone\'s', async () => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await open({ edits: true })
   assert.equal(await page.locator('.clock').evaluate(e => getComputedStyle(e).getPropertyValue('--time-size').trim()), '40px', 'the time at its full size, wide')

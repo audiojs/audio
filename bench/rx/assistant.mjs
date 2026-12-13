@@ -1,4 +1,4 @@
-// iZotope RX 12 Repair Assistant against `audio`'s auto() (@audio/chain): takes with several defects at once, each
+// iZotope RX 12 Repair Assistant against `audio`'s enhance() (@audio/chain): takes with several defects at once, each
 // made on a clean recording, so the repair is scored against what was there before the damage.
 //
 //   node bench/rx/assistant.mjs tune            RX's modules tuned on the tuning split (settings kept in rx-tuned.json)
@@ -11,7 +11,7 @@
 //   RX_WORKERS=2 plugin hosts, SCORERS=1 scoring processes, TAKES=regex (a subset, by name), SHARD=k/n (every nth
 //   take from the kth, its scores in a file of their own: shards run in parallel processes), CHAIN=path/to/chain.js
 //   (default: @audio/chain as audio resolves it), CHAIN_BEFORE=path/to/chain.js (the build compared against), NEURAL=0
-//   (ours without its neural denoise stage: chain's own, as auto() runs without @audio/neural-denoise).
+//   (ours without its neural denoise stage: chain's own, as enhance() runs without @audio/neural-denoise).
 // Scores are kept per system (~/.cache/audiojs/data/rx/assistant/<split>/<system>.json), not renders (but declip's, by
 // its code and input: minutes a take). A system's label carries a hash of its sources (ours: chain.js and the files of
 // the packages it calls), so a changed build is measured again and the others are read back.
@@ -58,8 +58,8 @@
 // De-hum runs only on learned harmonics, and there is no de-plosive module: hum and pops stay for RX. Its delay changes
 // with its settings and is not all reported (Music: 1074 samples over it at 48 kHz), so each render is aligned to its
 // input by cross-correlation (lag within ±2^15), the input mirrored 2^15 samples either side so that none is lost to a
-// delay the host takes off and the plugin does not have. Ours: @audio/chain's analyze → plan → apply as auto({ type }) runs it,
-// `type` speech or music, a speech bed's denoise stage DeepFilterNet3's where @audio/neural-denoise is installed (fn/auto.js);
+// delay the host takes off and the plugin does not have. Ours: @audio/chain's analyze → plan → apply as enhance({ type }) runs it,
+// `type` speech or music, a speech bed's denoise stage DeepFilterNet3's where @audio/neural-denoise is installed (fn/enhance.js);
 // and its repair alone: the recipe without its mastering stages (eq, multiband, width, gain, limiter), RX's scope.
 //
 // Measures, against the reference. Speech (16 kHz, scipy resample_poly): PESQ (ITU-T P.862.2 wideband, python-pesq),
@@ -84,7 +84,7 @@ import lufsFn from '@audio/loudness-lufs'
 import truepeakFn from '@audio/loudness-truepeak'
 import { harsh } from './deess.mjs'
 import { addPops } from './deplosive.mjs'
-import { planned, denoise, NEURAL } from '../../fn/auto.js'
+import { planned, denoise, NEURAL } from '../../fn/enhance.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(RXOUT, 'assistant'), PY = process.env.RX_PYTHON || path.join(os.homedir(), '.cache', 'audiojs', 'venv', 'bin', 'python')
@@ -339,10 +339,10 @@ const tuned = () => existsSync(TUNED) ? JSON.parse(readFileSync(TUNED, 'utf8')) 
 const oracle = (T, t) => Object.assign({}, ...Object.entries(MODULES).filter(([, m]) => m.defects.some(d => d in t.defects)).map(([k]) => T[t.mode].best[k] || {}))
 
 // ours: @audio/chain as a module path; its label carries a hash of chain.js and of the files of the packages it calls,
-// and where its plan names the neural denoise stage audio's auto() runs (fn/auto.js: @audio/neural-denoise installed,
-// NEURAL=0 not set), of that stage's code: audio's fn/auto.js and fn/deepfilter.js, the package's files and its weights
+// and where its plan names the neural denoise stage audio's enhance() runs (fn/enhance.js: @audio/neural-denoise installed,
+// NEURAL=0 not set), of that stage's code: audio's fn/enhance.js and fn/deepfilter.js, the package's files and its weights
 const nn = process.env.NEURAL === '0' ? null : await import(NEURAL).catch(() => null)
-const NEURAL_FILES = nn && [...graph(realpathSync(createRequire(import.meta.url).resolve(NEURAL))), path.join(path.dirname(realpathSync(createRequire(import.meta.url).resolve(NEURAL))), 'guard.bin'), ...['auto.js', 'deepfilter.js'].map(f => path.join(HERE, '..', '..', 'fn', f))]
+const NEURAL_FILES = nn && [...graph(realpathSync(createRequire(import.meta.url).resolve(NEURAL))), path.join(path.dirname(realpathSync(createRequire(import.meta.url).resolve(NEURAL))), 'guard.bin'), ...['enhance.js', 'deepfilter.js'].map(f => path.join(HERE, '..', '..', 'fn', f))]
 export const MASTER = new Set(['eq', 'multiband', 'width', 'gain', 'limiter']), TONE = new Set(['hpf', 'eq'])
 const chains = {}
 // the files a module runs: it and its relative imports, recursively (a package's tests, benches and scratch files left out)
@@ -366,11 +366,11 @@ async function chainAt(file) {
   return chains[file] = { m, label: label(file) }
 }
 export const DEFAULT_CHAIN = realpathSync(createRequire(path.join(HERE, '..', '..', 'package.json')).resolve('@audio/chain'))
-// both outputs of one analysis: the recipe's repair stages alone, and auto(): its tone and level stages after them, as
+// both outputs of one analysis: the recipe's repair stages alone, and enhance(): its tone and level stages after them, as
 // apply() runs the whole recipe (repairs first in every version measured; the refinement pass with the limiter)
 // The repair stages run one at a time (apply() runs a recipe's stages in order: the same render), a slow one's output
 // kept on disk by its package's code, its params and its input (declip: minutes a take; OUT/stage/). The plan and its
-// neural stage as audio's auto() makes them (fn/auto.js planned())
+// neural stage as audio's enhance() makes them (fn/enhance.js planned())
 const SLOW = { declip: '@audio/denoise-declip' }
 export async function stage(m, file, st, y, sr) {
   if (!SLOW[st.name]) return m.apply([y], { stages: [st] }, { fs: sr })[0]
@@ -538,7 +538,7 @@ function report(list, res, labels) {
   }
   let loud = labels.filter(l => list.some(t => res[l]?.[t.name]?.lufs != null))
   if (loud.length) {
-    console.log(`\nLoudness out (auto()): median LUFS, share within 1 LU of the target; true peak, highest dBTP\n`)
+    console.log(`\nLoudness out (enhance()): median LUFS, share within 1 LU of the target; true peak, highest dBTP\n`)
     console.log(table(['takes', ...loud], ['speech', 'music'].map(mode => {
       let ts = list.filter(t => t.mode === mode)
       return [`${mode} (${ts.length})`, ...loud.map(l => { let r = ts.map(t => res[l]?.[t.name]).filter(r => r?.lufs != null); return r.length ? `${median(r.map(r => r.lufs)).toFixed(1)}, ${Math.round(100 * r.filter(r => Math.abs(r.lufs - r.target) <= 1).length / r.length)}%; ${Math.max(...r.map(r => r.tp)).toFixed(2)}` : '' })]

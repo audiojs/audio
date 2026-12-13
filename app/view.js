@@ -339,7 +339,7 @@ export default function view(root, { onaxis = () => {}, onselect = () => {}, onc
     set scale(name) { setScale(name) },
     // what shows besides the sound (hits, gain, guides), as the View menu has it, and the meters, as each look's options
     // have them (`meters` the waveform's level, `spectrum` the spectrogram's); with the meters, the spectrogram fades out
-    // before its spectrum (repl.css), and the lanes end before them: all of the sound shown stays shown
+    // before its spectrum (editor.css), and the lanes end before them: all of the sound shown stays shown
     set show(flags) {
       const L = lanes(), was = metered(L)
       assign({ show: { ...flags } })
@@ -356,7 +356,7 @@ export default function view(root, { onaxis = () => {}, onselect = () => {}, onc
     set scroll(mode) { assign({ scroll: ['hover', 'overview'].includes(mode) ? mode : 'bar' }); invalidate() },
     // how the lanes are ruled: 'marks', 'crosses', 'dots', 'lines', 'none'
     set grid(name) { assign({ grid: name }); invalidate(true) },
-    // how the spectrogram draws: { map, gamma, depth, size } (repl.js spectrogram settings), as gl-spectrogram takes them
+    // how the spectrogram draws: { map, gamma, depth, size } (editor/config.js LOOK), as gl-spectrogram takes them
     set spectrogram(o) { assign({ look: o }); assign({ shaded: null, palette: null }); for (const sg of [...specs, ...recording?.specs ?? []]) sg.update({ ...look, color: shades() }); assign({ leveled: false }); invalidate() },
     // the skin changed (a theme worn, theme.js): every colour read from it read again, the pictures drawn again in them
     restyle() {

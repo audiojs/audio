@@ -1,15 +1,15 @@
-// <audio-app>: the audio repl in any page, its script the element's own text.
+// <audio-app>: the audio editor in any page, its script the element's own text.
 //
 //   <script type="module" src="https://audio.js.org/audio/app/embed.js"></script>
 //   <audio-app panel="code" display="wave" height="320">
 //   <pre><code>audio('chime.wav').trim().normalize(-1)</code></pre>
 //   </audio-app>
 //
-// The text is for where scripts don't run, and for a search engine; where they run, a skeleton of the repl's parts
+// The text is for where scripts don't run, and for a search engine; where they run, a skeleton of the editor's parts
 // holds their places, a light passing along it, till the frame's sound is in (a page hides the text till then with
 // `@media (scripting: enabled) { audio-app:not(:defined) > pre { visibility: hidden } }`). Once the element is near
-// the screen a frame of the repl takes its place: the script runs, its sound drawn, played, edited, opened whole
-// in the repl. A file dropped on it opens in its sound's place. Nothing of the reader's is kept. A sound named by its
+// the screen a frame of the editor takes its place: the script runs, its sound drawn, played, edited, opened whole
+// in the editor. A file dropped on it opens in its sound's place. Nothing of the reader's is kept. A sound named by its
 // path from the site's root,
 // audio('/sounds/take.mp3'), is that site's file. Its mark's moves come out as `mark` events, for a page's own logo to
 // move with it; how far its work has come as `progress` events ({ p } 0 to 1, null while busy with no figure; then
@@ -21,7 +21,7 @@
 //   panel       code (the script beside the picture), edits (its steps, each with its settings) or none
 //   display     wave or spec
 //   controls    the parts shown, each in its own place whatever the list's order. Over the picture: sound (its name, a
-//               menu of its ways in: a file, a take, a sample), link and name (the way to the repl, its name);
+//               menu of its ways in: a file, a take, a sample), link and name (the way to the editor, its name);
 //               ruler, the time row (left out, none: the big time says it; there all the same with ui's axis
 //               inside); look, a band's dropdown of how it draws. In
 //               the bar: play record loop clock history message heard, a level (level, or what it reads: peak, rms,
@@ -70,7 +70,7 @@ function ground(el) {
   return clear(getComputedStyle(document.documentElement).backgroundColor) ? 'white' : getComputedStyle(document.documentElement).backgroundColor
 }
 
-// the script as the repl's links carry it: deflated, base64url
+// the script as the editor's links carry it: deflated, base64url
 async function pack(script) {
   const bytes = new Uint8Array(await new Response(new Blob([script]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
   let s = ''
@@ -130,11 +130,11 @@ function footOf(el) {
   probe.remove()
   return Math.max(60, px)
 }
-// The skeleton of an element's repl, laid out as index.html lays out its parts at the element's size: the
-// sound's name and the way to the repl over the picture; a panel beside it, or under the bar at 640 px and
+// The skeleton of an element's editor, laid out as index.html lays out its parts at the element's size: the
+// sound's name and the way to the editor over the picture; a panel beside it, or under the bar at 640 px and
 // narrower (panel, code unless none); the bar: play, the time (large where the picture has the width), the history, and
 // past 670 px the facts. On the page's ground (background) the bar starts at the frame's edge; with an inset, the
-// picture from side to side, the rest that far in. The way to the repl only where the page shows it (controls: link,
+// picture from side to side, the rest that far in. The way to the editor only where the page shows it (controls: link,
 // or none named). The quick edits laid in sight (ui edits chain, the page's ops or those a kind is given) as the page
 // lays them: the row over the picture the chain, after the name (on a row of its own under it at 760 px and narrower,
 // the picture that much lower), the save at its right end
@@ -147,7 +147,7 @@ function skeleton(el) {
   const room = footOf(el), strip = room > 60 && ui.axis === 'inside' ? 26 : 0, under = panel && narrow ? Math.round(H * .45) : 0, pic = H - under - room, bar = pic + (room - 60 - strip) / 2, side = panel && !narrow ? Math.round(W * .44) : W
   const [inset, back = inset] = insetsOf(el), edge = inset ?? 12, far = back ?? 12, x = inset ?? (el.hasAttribute('background') ? 0 : 12), wide = !panel && !narrow
   const block = (left, top, width, height, round = 4, area = false) => `<i${area ? ' class="area"' : ''} style="left:${left}px;top:${top}px;width:${Math.max(0, width)}px;height:${Math.max(0, height)}px;border-radius:${round}px"></i>`
-  // (the row over the picture's right end, with the chain: the save; the way to the repl before it; the chain after the
+  // (the row over the picture's right end, with the chain: the save; the way to the editor before it; the chain after the
   // name, or on its own row under it)
   const end = chained && shows('save') ? 28 : 0, at = side - far - end - (end ? 16 : 0)
   const chain = !chained ? [] : W <= 760 ? [block(edge, 40, Math.min(260, W - edge - far), 10)] : [block(edge + 166, 14, Math.min(420, at - (linked ? 162 : 0) - edge - 178), 10)]

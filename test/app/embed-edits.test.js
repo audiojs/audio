@@ -1586,7 +1586,7 @@ test('editor: embedded, an edit being applied says so in the place of the readou
 // nor by which rule (readouts.js kindTip): here the page's line on it (`about`), in its sample's own line's place; a
 // sample's own line; a heard sound's, the classes the tagger found it most like where it named it, each a word once,
 // else its shares of speech and music; nothing more known, none. Pressed, a menu of what it shows instead, the kind
-// first, each with its value: the note or chords at the caret, the key, the tempo, as the repl hears them (listen)
+// first, each with its value: the note or chords at the caret, the key, the tempo, as the editor hears them (listen)
 test('editor: embedded, the kind before the level, what more is known of the sound in its tooltip; pressed, the note, the key or the tempo instead', async () => {
   const about = 'Two tones at a gate\nRising, then falling'
   const { f } = await mount('chain', { ui: { about } })
@@ -1617,19 +1617,19 @@ test('editor: embedded, the kind before the level, what more is known of the sou
 // The row's right end, aligned there: the history (Undo, Redo, each only while it can act, its place kept), the save,
 // its icon and its word, Save, then the way to the editor, its mark alone that it leaves the page, named Open in the editor
 // (its name and its tooltip), the last thing on the row, its mark on the inset's line. The keys' way: the name, the
-// edits, the field, the history, Save, the repl. On a phone, the right end on the name's row, the chain on a row of its
+// edits, the field, the history, Save, the editor. On a phone, the right end on the name's row, the chain on a row of its
 // own under them, nothing past the frame
-test('editor: embedded, the row\'s right end: Undo, Redo, Save, the repl', async () => {
+test('editor: embedded, the row\'s right end: Undo, Redo, Save, the editor', async () => {
   const { f } = await mount('chain', { controls: `${CONTROLS} link` })
   await length(f, '0:08.000')
   const end = () => f.locator('body').evaluate(() => {
     const q = s => document.querySelector(s), r = s => q(s).getBoundingClientRect(), inset = parseFloat(getComputedStyle(q('.view-head')).paddingLeft)
-    return { order: [...q('.view-head').children].filter(e => e.getClientRects().length).map(e => e.className.split(' ')[0]), inEnd: [...q('.head-end').children].map(e => e.className.split(' ')[0]), save: q('.head-end .embed-save').textContent.trim(), repl: [q('.embed-open').innerText.trim(), q('.embed-open').ariaLabel, q('.embed-open').title || q('.embed-open').dataset.popoffTitle, !!q('.embed-open svg'), q('.embed-open').target], adjacent: Math.round(r('.embed-open').left - r('.head-end').right), line: Math.abs(r('.embed-open svg').right - (innerWidth - inset)) <= 2, name: Math.round(r('.embed-sound').top), endTop: Math.round(r('.head-end').top), chain: Math.round(r('.embed-chain').top) }
+    return { order: [...q('.view-head').children].filter(e => e.getClientRects().length).map(e => e.className.split(' ')[0]), inEnd: [...q('.head-end').children].map(e => e.className.split(' ')[0]), save: q('.head-end .embed-save').textContent.trim(), editor: [q('.embed-open').innerText.trim(), q('.embed-open').ariaLabel, q('.embed-open').title || q('.embed-open').dataset.popoffTitle, !!q('.embed-open svg'), q('.embed-open').target], adjacent: Math.round(r('.embed-open').left - r('.head-end').right), line: Math.abs(r('.embed-open svg').right - (innerWidth - inset)) <= 2, name: Math.round(r('.embed-sound').top), endTop: Math.round(r('.head-end').top), chain: Math.round(r('.embed-chain').top) }
   })
   const e = await end()
-  assert.deepEqual([e.order, e.inEnd, e.save, e.repl, e.line], [['embed-sound', 'embed-chain', 'head-end', 'embed-open'], ['history', 'before', 'embed-save'], 'Save', ['', 'Open in the editor', 'Open in the editor', true, '_blank'], true], 'the history, Before (out of sight: not named), Save, then the repl\'s mark alone, named, its mark on the inset\'s line')
+  assert.deepEqual([e.order, e.inEnd, e.save, e.editor, e.line], [['embed-sound', 'embed-chain', 'head-end', 'embed-open'], ['history', 'before', 'embed-save'], 'Save', ['', 'Open in the editor', 'Open in the editor', true, '_blank'], true], 'the history, Before (out of sight: not named), Save, then the editor\'s mark alone, named, its mark on the inset\'s line')
   assert.equal(await f.locator('.head-end .before').isVisible(), false, 'Before not named: none')
-  assert.ok(e.adjacent >= 0 && e.adjacent <= 8, `the repl right after the save, the row's gap between: ${e.adjacent} px`)
+  assert.ok(e.adjacent >= 0 && e.adjacent <= 8, `the editor right after the save, the row's gap between: ${e.adjacent} px`)
   await make(f, 'reverse')
   await poll(() => made(f), ks => assert.deepEqual(ks, ['Reverse']))
   await f.locator('.embed-sound').focus()

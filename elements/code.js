@@ -1,4 +1,4 @@
-// <audio-code>: the repl's script, alone: its code pane with no picture beside it.
+// <audio-code>: the editor's script, alone: its code pane with no picture beside it.
 //
 //   <script type="module" src="https://audio.js.org/audio/elements/code.js"></script>
 //   <audio-code>

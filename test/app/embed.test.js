@@ -1,4 +1,4 @@
-// The repl embedded in another page; the server, the page and the helpers in page.js
+// The editor embedded in another page; the server, the page and the helpers in page.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -265,7 +265,7 @@ test('editor: embedded, the script\'s calls in the accent; at a page\'s sizes, i
 
 // A page's figure (?ui= grid paper, axis false, font sans, inset; a background): the picture the frame's whole width,
 // no scale at its right, on squared paper finer than the lines the ticks give; its words in the display face and one
-// ink, the time's; the sound's name, the way to the repl and the bar standing in from the frame's sides as far as asked,
+// ink, the time's; the sound's name, the way to the editor and the bar standing in from the frame's sides as far as asked,
 // the first mark of each on that line; the bar's small words on the time's baseline. The skeleton before it, the same
 test('editor: embedded, a page\'s figure: squared paper the frame\'s width, its words the page\'s, in from its sides', async () => {
   await page.goto(origin + '/blank.html')
@@ -853,7 +853,7 @@ test('editor: embedded, the parts the page names, its edits a press away, its fi
   assert.deepEqual(errors, [])
 })
 
-// The embed before its frame shows: a skeleton of the repl's parts where they will be, laid out from the
+// The embed before its frame shows: a skeleton of the editor's parts where they will be, laid out from the
 // element's size and its panel, its text out of sight; gone once the frame's sound is in
 test('editor: embedded, a skeleton of its parts holds their places till its sound is in', async () => {
   await page.goto(origin + '/blank.html')

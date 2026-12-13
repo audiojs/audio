@@ -290,7 +290,7 @@
     }
 
     // Tokens: every custom property the frame's stylesheets declare on :root (tokens.css, skin.css, editor.css), and
-    // those a theme sets; where each is read: the rules naming it in var(), the repl's scripts naming it
+    // those a theme sets; where each is read: the rules naming it in var(), the editor's scripts naming it
     let tokens = [], open = new Set(), view = 'skin', seen = new Map()
     async function inventory(f) {
       const d = doc(f), declared = new Map(), uses = new Map(), use = (name, u) => (uses.get(name) ?? uses.set(name, []).get(name)).push(u)
@@ -387,7 +387,7 @@
       const css = t.uses.filter(u => u.kind === 'css'), js = t.uses.filter(u => u.kind === 'js')
       if (css.length) d.append(h('h3', { textContent: `Rules · ${css.length}` }), h('ul', {}, ...css.map(u => Object.assign(line(u.file, `${u.where} { ${u.prop} }`), { title: `${u.where} { ${u.prop} }` }))))
       if (js.length) d.append(h('h3', { textContent: `Scripts · ${js.length}` }), h('ul', {}, ...js.map(u => Object.assign(line(`${u.file}:${u.line}`, u.where), { title: u.where }))))
-      if (!t.uses.length && !t.derived.length) d.append(h('p', { className: 'note', textContent: 'Read by nothing in the stylesheets or the repl’s scripts (a name built at run time, as --color-screen-channel-N, is not found by its text)' }))
+      if (!t.uses.length && !t.derived.length) d.append(h('p', { className: 'note', textContent: 'Read by nothing in the stylesheets or the editor’s scripts (a name built at run time, as --color-screen-channel-N, is not found by its text)' }))
       return d
     }
     // the theme's own colours, as VS Code reads them, over its editor's background

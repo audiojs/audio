@@ -1,5 +1,5 @@
 // The website's bundles, which git ignores: node .site-build.js makes them all, as the Mac app's server does as it starts
-// and a test before it runs (bundles()). Watched (npm run serve, which starts the server with --watch): the repl's
+// and a test before it runs (bundles()). Watched (npm run serve, which starts the server with --watch): the editor's
 // output cleared first, each bundle made again as its sources change. node .site-build.js <dir>: the site as Pages
 // deploys it, in <dir> (site())
 import { build, context } from 'esbuild'
@@ -160,7 +160,7 @@ async function assets(watch) {
   // the editor's pictures: gl-waveform and gl-spectrogram, each one ES module with no dependencies, as published
   for (const name of ['gl-waveform', 'gl-spectrogram']) await copyFile(`node_modules/${name}/index.js`, `assets/${name}.js`)
 }
-// The repl's workers in app/dist: the engine and its jobs thread, the deck's voices
+// The editor's workers in app/dist: the engine and its jobs thread, the deck's voices
 async function workers(watch) {
   // only serve clears: a test's build leaves the folder, as another session's suite may be serving it
   if (watch) await rm('app/dist', { recursive: true, force: true })
@@ -171,7 +171,7 @@ async function workers(watch) {
 /** Every bundle made from the source as it is; watched, made again as it changes */
 export async function bundles(watch = false) { await assets(watch); await workers(watch) }
 
-// The repl's page as deployed: the modules and the stylesheet it names bundled and minified, each with what it
+// The editor's page as deployed: the modules and the stylesheet it names bundled and minified, each with what it
 // imports (what two of them share, a chunk; what one loads on first use, a chunk of its own), in app/dist/page; the
 // page naming them, its comments gone. npm run serve and the tests run the modules as they are (tests patch their text):
 // only the deployed page loads these, and test/live.js the page as deployed
@@ -236,7 +236,7 @@ async function page(dir) {
   await writeFile(join(dir, file), out)
 }
 /** The site as Pages deploys it, in `dir`: the repository's files as they are served (none hidden, no node_modules), the
- *  bundles made before, and the repl's page as deployed (page) */
+ *  bundles made before, and the editor's page as deployed (page) */
 /** Whether folder `dir` is `root` or holds it: a folder the site is built into is cleared first, and never such a one */
 export const holds = (dir, root = ROOT) => { const up = relative(resolve(dir), root); return !up.startsWith('..') && !isAbsolute(up) }
 /** `root`'s files as they are served, copied into `dir`: none hidden, no node_modules, not `dir` itself. An entry at a

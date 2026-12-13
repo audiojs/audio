@@ -150,7 +150,7 @@ export function kindTip(name, word, facts) {
   return [given, !given.includes('\n') && heard].filter(Boolean).join('\n')
 }
 // What the word's place in the bar says, as its menu picks (the kind's readout pressed, pickKind): what the sound is
-// (the word), or what the repl hears of it as a musician says it (listen: the note or chords at the caret, the key and
+// (the word), or what the editor hears of it as a musician says it (listen: the note or chords at the caret, the key and
 // the tempo of all of it or of the selection), each with its value, or a dash where none is clear (why, in the heard
 // table's words, in its tooltip)
 export const KIND_READS = [['kind', 'What it is'], ['note', 'Note'], ['key', 'Key'], ['tempo', 'Tempo']]

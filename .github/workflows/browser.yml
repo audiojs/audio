@@ -13,7 +13,9 @@ jobs:
           fetch-depth: 0
       # against the push's previous head or the PR's base; run by hand, there is none and all of them run
       - id: pick
-        run: echo "suites=$(node test/scope.js '${{ github.event.pull_request.base.sha || github.event.before || 'none' }}')" >> "$GITHUB_OUTPUT"
+        run: |
+          suites=$(node test/scope.js '${{ github.event.pull_request.base.sha || github.event.before || 'none' }}')
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
   pages:
     needs: scope
     if: needs.scope.outputs.suites != '[]'
@@ -34,7 +36,7 @@ jobs:
       - run: npm ci
         env:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
-      # the library's dist/, then the site's bundles (git holds none): a test importing the repl's modules in Node
+      # the library's dist/, then the site's bundles (git holds none): a test importing the editor's modules in Node
       # (code.js reads assets/lezer.js) finds them before it runs
       - run: npm run build && node .site-build.js
       - run: npx playwright install --with-deps chromium

@@ -7,7 +7,7 @@
 import { logo } from './logo.js'
 import { motion } from './motion.js'
 
-// How a mark moves with what an editor does (app/editor.js, and a page's own mark moved by the repl it
+// How a mark moves with what an editor does (app/editor.js, and a page's own mark moved by the editor it
 // embeds, embed.js's mark event), by name: at rest, a mimic of the pointer; while the engine works, turning gently; while
 // a sound plays or records, at the pace it goes, the tab's icon turning while the page is hidden; under a scrub, held,
 // turned by the caret's travel. PACE: turns a second, a second of sound; FAINT: the axis, when it moves with the sound

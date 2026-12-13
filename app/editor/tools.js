@@ -23,7 +23,7 @@ export function guidesOf(call, spec, values = valuesOf(spec, call)) {
   return guides(call.name, named, v.duration)
 }
 // The agent (agent.js): the user's own, through the local bridge, editing the sound open here with the page's tools,
-// each named as the bridge's MCP server names it (bin/mcp.js --repl). What an edit does is answered once its run ends.
+// each named as the bridge's MCP server names it (bin/mcp.js --editor). What an edit does is answered once its run ends.
 export const page = {
   state: () => ({
     script: ed.code, name: state.name, duration: output?.duration ?? 0, sampleRate: output?.sampleRate ?? null, channels: (output?.channels ?? output?.peaks)?.length ?? null,

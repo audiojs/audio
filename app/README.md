@@ -35,7 +35,7 @@ The app's one config: a JSON object, the `ui` attribute's, which the frame reads
 |---|---|---|
 | `panel` | `code` (the script beside the picture; embedded, what it calls, `audio` and its methods, in the theme's accent, as a page marks its code, here and in the `code` control's popover), `edits` (its steps, each with its settings; asking for it gives the edits, as `edits` does) or `none` | `code` |
 | `edits` | `true`: the edits, the chain's steps as cards with their settings, a panel beside the code (stack.js, loaded only then) | `false` |
-| `agent` | `true`: your own agent, a line under the code to ask it by, through the local bridge (`npx audio --bridge`, its key pasted under the line); the bridge connects whenever a key is kept, for `audio --mcp --repl` too | `false` |
+| `agent` | `true`: your own agent, a line under the code to ask it by, through the local bridge (`npx audio --bridge`, its key pasted under the line); the bridge connects whenever a key is kept, for `audio --mcp --editor` too | `false` |
 | `recipes` | `true`: Process › Recipes, a goal's whole chain each, put on the sound open (recipes.js) | `false` |
 | `display` | `wave` or `spec` | `wave` |
 | `wave` | embedded, the waveform's look as the page first shows it, an object of its own settings, as View › Waveform options names them: `colour` (`none`, `bands`, `layers`, `centroid`, `dominant`), `lanes` (`split`, `one`), `fill` (`density`, `cloud`, `body`, `rms`, `flat`), `map` (a colormap: `grey`, `temperature` and the spectrogram's), `weighting` (`none`, `k`, `a`), as `{ "fill": "flat" }`. A setting not of its list, or a value not of its own, is dropped; the menu still changes each | each its default (`editor/config.js` `WAVE`) |

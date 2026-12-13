@@ -6634,7 +6634,7 @@ const umxhq = neural && (await import('fs')).existsSync(`${process.env.AUDIO_NEU
   })
 })
 
-// A voice and the rest split apart (the repl's Split the voice to a new track): each its own chain, read at once,
+// A voice and the rest split apart (the editor's Split the voice to a new track): each its own chain, read at once,
 // one separation between them (core.js memo), and their sum the input, sample for sample
 test('vocals: a voice and its rest add back to the input, one separation between them', async t => {
   let calls = 0

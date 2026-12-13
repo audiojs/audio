@@ -31,7 +31,7 @@ const out = l => process.stdout.write(JSON.stringify(l) + '\\n'), wait = ms => n
     'call',
     { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b', content: 'no', is_error: true }, { type: 'tool_result', tool_use_id: 'a', content: '-1' }, { type: 'tool_result', tool_use_id: 'c', content: '' }, { type: 'tool_result', tool_use_id: 'd', content: '' }] }, parent_tool_use_id: null, session_id: S },
     { type: 'result', subtype: 'success', is_error: false, result: '', session_id: S }
-  ])}.reduce((p, l) => p.then(() => l === 'call' ? fetch(at('--repl') + '/call', { method: 'POST', headers: { authorization: 'Bearer ' + at('--key') }, body: JSON.stringify({ tool: 'measure', args: { code: "out.stat(['truepeak', 'loudness'])" } }) }) : out(l)), Promise.resolve())
+  ])}.reduce((p, l) => p.then(() => l === 'call' ? fetch(at('--editor') + '/call', { method: 'POST', headers: { authorization: 'Bearer ' + at('--key') }, body: JSON.stringify({ tool: 'measure', args: { code: "out.stat(['truepeak', 'loudness'])" } }) }) : out(l)), Promise.resolve())
   for (const l of ${JSON.stringify([
     { type: 'system', subtype: 'init', session_id: S },
     ev({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),

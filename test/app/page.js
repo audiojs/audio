@@ -1,4 +1,4 @@
-// The repl's tests (npm run test:app: test/app/*.test.js, a feature each) share this page: the
+// The editor's tests (npm run test:app: test/app/*.test.js, a feature each) share this page: the
 // server, the browser, a fresh page each test, and the helpers. The engine runs in a real browser worker; its output is
 // compared with the library in Node, the command-line translation with the CLI itself. All requests stay local.
 import { before, after, beforeEach, afterEach } from 'node:test'
@@ -186,7 +186,7 @@ const levelsTable = () => page.locator('#levels').evaluate(el => [el.querySelect
 const lengthText = () => page.evaluate(() => tabTip().split(' · ').pop())
 const seconds = async () => { const [m, s] = (await lengthText()).split(':'); return +m * 60 + +s }
 // (`ui`: the app's config, as the link gives it)
-// A page of the repl, as `ui` asks (?ui=), its tracks made TRACK px tall, as the tests measure them, not each its share of
+// A page of the editor, as `ui` asks (?ui=), its tracks made TRACK px tall, as the tests measure them, not each its share of
 // the window (`track: 0`: their share, as a page left alone has them)
 async function open(ui = null) {
   await page.goto(origin + '/app/?ui=' + encodeURIComponent(JSON.stringify({ track: TRACK, ...ui })))
