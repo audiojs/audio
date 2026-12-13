@@ -8,7 +8,7 @@ import { chromium } from 'playwright'
 import { gzipSync } from 'node:zlib'
 
 // the home's hero's first load, at most (below)
-const BUDGET_KB = 575
+const BUDGET_KB = 591
 
 const local = process.argv[2] !== '--local' ? null : await (async () => {
   const { bundles, site } = await import('../.site-build.js'), { mkdtemp, rm } = await import('node:fs/promises'), { tmpdir } = await import('node:os'), { join } = await import('node:path')
@@ -57,9 +57,11 @@ await check('editor cross-origin isolated', async page => {
 
 // The home's hero (audio.js.org: <audio-app> as the home writes it, app/embed.js): what its frame loads before
 // the visitor does anything, gzipped as Pages sends it, the sound apart (app/README.md, How it is built). The
-// target is 300 KB; BUDGET holds what it is at, so it can't creep further: 561 KB at 2.18.0 (CI's build) and 2.5 % over
-// it, so 15 KB more fails; 525 at 2.15.0, 513 before it, the 12 between the library's WebAssembly kernels and its
-// paged decode. The number records the weight: it does not say the weight is right
+// target is 300 KB; BUDGET holds what it is at, so it can't creep further: 577 KB at 2.20.0 (CI's build: on a Mac the
+// same files weigh 574) and 2.5 % over it, so 14 KB more fails; 571 before it, the 6 groups and recipes added (the
+// library's plan 2.1, its core 0.9, the editor's page 1.3, its worker 0.8, its styles 0.3); 561 at 2.18.0; 525 at 2.15.0,
+// 513 before it, the 12 between the library's WebAssembly kernels and its paged decode. The number records the
+// weight: it does not say the weight is right
 const BUDGET = 1024 * BUDGET_KB
 await check(`the home's hero loads ${BUDGET_KB} KB or less gzipped at first`, async page => {
   const sizes = new Map(), ui = { panel: 'none', display: 'wave', controls: 'sound play clock history save loudness rate channels view link'.split(' '), ops: ['trim(-40)', 'normalize(-1)', 'fade(1, 1)', 'stretch(1.25)', 'pitch(-2)', 'reverse'], zoom: { out: 1 }, overshoot: 0, scroll: 'hover' }

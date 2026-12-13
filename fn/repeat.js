@@ -42,10 +42,10 @@ const repeatPlan = (segs, ctx) => {
 }
 
 import audio from '../core.js'
-// of `limit` input samples, the output that is final: the repeats too, once the range is in
-const limit = (limit, { offset, length, times }) => {
-  let at = offset ?? 0, n = Math.max(0, times ?? 1)
-  return at < limit ? limit + Math.max(0, Math.min(length ?? limit - at, limit - at)) * n : limit
-}
+// of `limit` input samples, the output that is final: the repeats and what follows them once the whole range is in,
+// before that what came alone (a range partly in has its copies placed after its end; all of it, or a range to the
+// end, after an end still to come)
+const limit = (limit, { offset, length, times }) =>
+  offset != null && length != null && offset + length <= limit ? limit + length * Math.max(0, times ?? 1) : limit
 
 audio.op('repeat', { params: ['times'], plan: repeatPlan, limit })

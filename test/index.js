@@ -2415,6 +2415,30 @@ test('stream — incremental repeat: streams before decode completes', async t =
   t.ok(Math.abs(firstChunk[0][0] - 0.25) < 0.01, 'data correct')
 })
 
+// A stream begun past what has come, as the source is pushed: a repeat's copies wait for their range to be in (all of
+// it, or a range to the end: for the end), so what streams there is what the whole render gives, never a copy early
+test('stream – incremental repeat: streamed from past what has come, as the whole render', async t => {
+  let first = PAGE_SIZE * 2, s = first / 44100, from = s * 1.1, ramp = Float32Array.from({ length: first * 2 }, (_, i) => i / (first * 2))
+  for (let [name, edit] of [['all of it', a => a.repeat(1)], ['a range partly in', a => a.repeat(1, { at: s / 2, duration: s })],
+    ['a range to the end', a => a.repeat(1, { at: s / 2 })], ['a range all in', a => a.repeat(1, { at: s / 4, duration: s / 2 })]]) {
+    let a = audio(), got = [], n = 0
+    edit(a)
+    a.push(ramp.slice(0, first))
+    let streaming = (async () => { for await (let c of a.stream({ at: from })) got.push(c[0].slice()), n += c[0].length })()
+    await new Promise(r => setTimeout(r, 50))
+    a.push(ramp.slice(first))
+    a.stop()
+    await streaming
+    let b = audio.from([ramp.slice()])
+    edit(b)
+    let [want] = await b.read({ at: from }), flat = new Float32Array(n), p = 0, diff = 0
+    for (let c of got) flat.set(c, p), p += c.length
+    for (let i = 0; i < Math.min(n, want.length); i++) diff = Math.max(diff, Math.abs(flat[i] - want[i]))
+    t.is(n, want.length, `${name}: as long`)
+    t.ok(diff < 1e-6, `${name}: the same samples (off by ${diff})`)
+  }
+})
+
 test('stream — incremental repeat + gain matches full render', async t => {
   let each = PAGE_SIZE, pushes = 2, val = 0.8
   let a = audio()
