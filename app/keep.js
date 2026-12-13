@@ -128,7 +128,8 @@ function wav({ channels, sampleRate }) {
 // (`ask`, resolving when they say so), has the first finish what it does (`give`: a take kept, the tabs stored) and let
 // go (claim). A page that let go, or had it taken, hears `lost`. `owner()` says, synchronously, whether this page is
 // still the one: the last to take it wrote its mark, and a page writes nothing before it has.
-const LOCK = 'audio-repl', MARK = 'audio-repl-owner', me = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+export const LOCK = 'audio-repl'
+const MARK = 'audio-repl-owner', me = `${Date.now()}-${Math.random().toString(36).slice(2)}`
 const after = (ms, value) => new Promise(r => setTimeout(r, ms, value))
 // (none there, the site's data cleared: still this one)
 export const owner = () => { try { return (localStorage.getItem(MARK) ?? me) === me } catch { return true } }

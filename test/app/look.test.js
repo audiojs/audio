@@ -6,6 +6,7 @@ import { readFile, open as openFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { TOP, TRACK, page, origin, tipOf, wholeLevels, open, settled, frames, poll, still, choice, settings, tab, download, menu, menuRow, write, LANES, NAMED, tall, gutter, tracksAt, lengthIs, gridShown, pixels, show, shown, themed, axis, noCues } from './page.js'
 import { resolver, semantics } from '../../app/theme.js'
+import { LOCK } from '../../app/keep.js'
 
 // The axis at the pictures' right is as wide as its labels and the pointer's value read out on it, five characters at
 // full scale: a sample value to a digit finer than the marks (−0.03), decibels to a tenth with no unit (−12.3), a
@@ -220,7 +221,7 @@ test('editor: every setting comes back as it was kept; one the page no longer ha
   for (const [key, value] of Object.entries(all)) assert.deepEqual(now[key], value, key)
   // written from another page of the site, so the editor's own store as it closes doesn't write over it, once the
   // editor has let go of its lock (keep.js own): a page leaves as the next one loads, a busy one after it
-  const seed = async value => { await page.goto(origin + '/blank.html'); await page.evaluate(v => navigator.locks.request('audio-app', () => localStorage.setItem('audio-repl', v)), value); await page.goto(origin + '/app/') }
+  const seed = async value => { await page.goto(origin + '/blank.html'); await page.evaluate(([lock, v]) => navigator.locks.request(lock, () => localStorage.setItem('audio-repl', v)), [LOCK, value]); await page.goto(origin + '/app/') }
   await seed(JSON.stringify({ scroll: 'bogus', format: 'wma', look: { map: 'nope', gamma: 2 }, spec: 'radio', docs: [{ code: 5 }, { code: "audio('chime.wav')" }] }))
   await wholeLevels().waitFor()
   const fixed = await kept()

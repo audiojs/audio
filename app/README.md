@@ -100,7 +100,7 @@ Pages serves the site `node .site-build.js _site` makes: the repository's files,
 | What | Where | Key | Limit |
 |---|---|---|---|
 | Files a person opens or records | Browser files (`keep.js`) | file name | Never let go without being asked |
-| Tabs: scripts, views, settings | `localStorage`, `audio-app` (`editor/persist.js`) | tab | Browser's |
+| Tabs: scripts, views, settings | `localStorage`, `audio-repl`, the editor's former name (`editor/persist.js`) | tab | Browser's |
 | Renders, each output | Browser files (`audio-editor-renders`) | script and files (`checkpoint.js` `keysOf`) | A quarter of the quota, 2 GiB at least |
 | Renders, each output and step | Engine worker's memory (`kept`) | same | 128 MB |
 | What models make | Browser files (`audio-editor-memo`) | input and settings | 1 GiB |
