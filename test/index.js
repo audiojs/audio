@@ -960,6 +960,18 @@ test('reverse', async t => {
   let pcm = await a.read()
   t.is(pcm[0][0], 5, 'first = last')
   t.is(pcm[0][4], 1, 'last = first')
+
+  // range duration extending past end is clamped instead of shifting audio past total
+  let b = audio.from([new Float32Array([1, 2, 3, 4, 5])], { sampleRate: 10 })
+  b.reverse({ at: 0.2, duration: 5 })
+  let [bp] = await b.read()
+  t.is(bp.length, 5, 'clamped range preserves length')
+  t.is(Array.from(bp), [1, 2, 5, 4, 3], 'clamped range reverses tail in place')
+
+  // zero and negative duration are no-ops
+  let c = audio.from([new Float32Array([1, 2, 3, 4, 5])], { sampleRate: 10 })
+  c.reverse({ at: 0.2, duration: 0 })
+  t.is(Array.from((await c.read())[0]), [1, 2, 3, 4, 5], 'zero duration is no-op')
 })
 
 test('mix', async t => {

@@ -17,7 +17,8 @@ export function reverseSegs(segs, off, end) {
 const reversePlan = (segs, ctx) => {
   let { total, length } = ctx
   let s = planOffset(ctx.offset, total)
-  return reverseSegs(segs, s, s + (length ?? total - s))
+  let n = Math.max(0, Math.min(length ?? total - s, total - s))
+  return n ? reverseSegs(segs, s, s + n) : segs
 }
 
 import audio from '../core.js'
