@@ -8,7 +8,7 @@ import { write, applied, switchTake } from './edits.js'
 import { shelf, openFiles, encodingOf } from './files.js'
 import { stamp } from './format.js'
 import { shows, showAs } from './look.js'
-import { toggleAB, onscrub } from './play.js'
+import { toggleAB, onscrub, rolling } from './play.js'
 import { ran, within, sourceName } from './run.js'
 import { docs, retitle, switchTab } from './tabs.js'
 import { focusOn, laneIndex } from './tracks.js'
@@ -150,7 +150,7 @@ export const page = {
     await (step != null ? showStep(+step, takes) : whole(true))
     if (original != null && !!original !== !!state.ab) await toggleAB()
     if (at != null) page.select({ at, duration: duration ?? Math.max(0, (output?.duration ?? 0) - at) })
-    if (!pl.playing) await command('play').run()
+    if (!rolling()) await command('play').run()
     return { playing: pl.playing, original: !!state.ab }
   },
   // anything the library measures, on the output shown and its source, and the edits (step(i)), changing nothing (worker.js
@@ -176,7 +176,7 @@ export const page = {
     const toned = state.show.guides && shown?.code === ed.code && shown.guides.some(g => g.pitch)
     return { image: v.snapshot(range), text: `${stamp(from)} to ${stamp(to)}: the waveform, levels ${state.levels === 'db' ? 'in dB' : 'as sample values'}, over the spectrogram, frequencies in ${scaleNames[state.scale].toLowerCase()}${toned ? '; on it the pitch curve before your last edit, dashed, and after it' : ''}` }
   },
-  stop() { if (pl.playing) command('play').run(); return { playing: false } },
+  stop() { if (rolling()) command('play').run(); return { playing: false } },
   async check({ spec }) { const r = await eng.check(spec); if (r.error) throw new Error(r.error.message); return r.output },
   // the menus' own (commands.js)
   async undo() { const c = command('undo'); if (!c.when()) return { ok: false, problem: 'Nothing to undo' }; const done = ran(); c.run(); return within(done) },

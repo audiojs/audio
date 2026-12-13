@@ -6,7 +6,7 @@ import { root, EMBED } from './config.js'
 import { state, eng, v, ed, pl, output, incoming, timer, hush, steps, viewing, rk, assign } from './context.js'
 import { shelf, restoring } from './files.js'
 import { clock, several, note } from './format.js'
-import { sway, togglePlay, plays, matched, comparable } from './play.js'
+import { sway, togglePlay, plays, matched, comparable, rolling } from './play.js'
 import { marks, meter, describe } from './readouts.js'
 import { places } from './recording.js'
 import { docs, docOf, soundName, badges } from './tabs.js'
@@ -439,7 +439,7 @@ export function settle(out, draw = true, behind = false) {
   // loudness (play.js toggleAB)
   const gain = matched(out)
   if (pl.out !== out || !has) lend(out, gain ?? 0)
-  if (!has && pl.playing) togglePlay()
+  if (!has && rolling()) togglePlay()
   state.duration = has ? out.duration : 0
   state.canCompare = comparable(out)
   describe()

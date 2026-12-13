@@ -4,7 +4,7 @@ import { root, EMBED, displays, layouts, stored, docsOf } from './config.js'
 import { state, eng, v, ed, rk, pl, output, timer, steps, depthWas, assign } from './context.js'
 import { label, dbfs, bytes, ago } from './format.js'
 import { saved, store } from './persist.js'
-import { playerOf, ticker, chase } from './play.js'
+import { playerOf, ticker, chase, rolling } from './play.js'
 import { places } from './recording.js'
 import { asking, retell, alike, begin, standIn, settle, status } from './run.js'
 import { fieldFocus, attach } from './tracks.js'
@@ -128,7 +128,7 @@ export function switchTab(id) {
   // a take being recorded is the tab left's: not drawn over this one's sound (view.js take keeps one over what else comes)
   if (state.recording) v.take(null)
   assign({ pl: playerOf(next) })
-  state.playing = pl.playing
+  state.playing = rolling()
   state.speed = pl.rate
   // its track edited, as it was left (its script, opened, keeps it valid: focusOn)
   state.track = next.track ?? null

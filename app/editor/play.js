@@ -192,7 +192,7 @@ export function playPress(event) {
   if (event.button !== 0) return
   // (a take recording, where the bar names no Record, Play its stop: config.js PLAY_STOPS)
   if (state.recording) return PLAY_STOPS && stopRecording()
-  const button = event.currentTarget, x0 = event.clientX, was = pl.playing, step = SHUTTLE.px / 10
+  const button = event.currentTarget, x0 = event.clientX, was = rolling(), step = SHUTTLE.px / 10
   let moved = false, shown = false, at = state.speed * 10, back = null
   if (!was) togglePlay()
   button.setPointerCapture?.(event.pointerId)
@@ -310,11 +310,17 @@ export function timePress(event) {
 // The speed of this playback, 0.5× to 3×, the pitch kept
 export function setSpeed(r) { state.speed = pl.rate = SPEEDS.range(r) }
 export function playClick(event) { if (!event.detail) state.recording ? PLAY_STOPS && stopRecording() : togglePlay() }
+// A start under way, the shown tab's: the device opening, the output made ready, till the first sound. Play says Pause
+// from the press, so a press meanwhile pauses, as one once it sounds does (it took the press for another start, and played)
+let starting = null
+// playing, or starting to: what Play pressed now pauses
+export const rolling = () => pl.playing || starting?.p === pl
 // Playing and recording are one or the other: while it records, Play is off (Space stops the recording)
 export async function togglePlay() {
   if (!(state.whole || state.arriving) || state.recording) return
   // paused, the caret where the playhead line is, what was last heard: the line becomes it, nothing jumps
-  if (pl.playing) {
+  if (rolling()) {
+    starting = null
     const t = v.playhead ?? pl.time
     pl.pause()
     cancelAnimationFrame(ticker)
@@ -327,8 +333,11 @@ export async function togglePlay() {
   }
   state.playing = true
   // The clock follows once the device has started. A band selection plays only its frequencies.
-  const p = pl
+  const p = pl, go = starting = { p }
   await p.play(plays())
+  // paused meanwhile, or paused and started again: the state is that press's
+  if (starting !== go) return
+  starting = null
   if (p !== pl) return
   if (!pl.playing) { state.playing = false; return }
   sway()

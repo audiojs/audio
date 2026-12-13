@@ -9,7 +9,7 @@ import { write, applied, changed, switchTake } from './edits.js'
 import { lengths, lengthOf, shelf, restoring, saving, taken, place } from './files.js'
 import { clock, stamp, quote, note } from './format.js'
 import { closeMenus } from './menus.js'
-import { sway, follower, togglePlay } from './play.js'
+import { sway, follower, togglePlay, rolling } from './play.js'
 import { meter } from './readouts.js'
 import { lend } from './run.js'
 import { docs } from './tabs.js'
@@ -68,7 +68,7 @@ export async function startRecording(fresh = false, run = null, place = false) {
   if (recorder || state.recording) return
   // the caret in the room under the lanes: a new track's, whatever starts the take (R, the button, the menu)
   if (!run && v.ghost && state.whole) fresh = true
-  if (pl.playing) togglePlay()
+  if (rolling()) togglePlay()
   // Embedded, the page's one sound (`aside`): a take is a sound of its own in its place, never written over it at the
   // caret nor on from its end: the script let go of out of the history as it begins (the picture empty, the take drawn
   // into nothing), the take's own put in once it stops, one step from the sound before, which undo brings back; nothing

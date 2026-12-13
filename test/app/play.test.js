@@ -196,6 +196,32 @@ test('editor: the caret goes where the pointer presses; Play starts on its press
   assert.equal(await page.getByRole('button', { name: 'Loop' }).getAttribute('aria-pressed'), 'false')
 })
 
+// Play says Pause from the press, before the device has opened (slow on a shared runner: here held 600 ms); a press
+// meanwhile pauses it, as Pause says, and it stays paused once the device is open (it was taken for another start)
+test('editor: a press as it starts to play pauses it', async () => {
+  await page.addInitScript(() => { const resume = AudioContext.prototype.resume; AudioContext.prototype.resume = function () { return new Promise(r => setTimeout(r, 600)).then(() => resume.call(this)) } })
+  await open()
+  await page.locator('.plot').focus()
+  // the clock moving over 300 ms, as it does only while it plays
+  const runs = async () => { const at = await page.locator('.time').innerText(); await page.waitForTimeout(300); return await page.locator('.time').innerText() !== at }
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  await page.waitForTimeout(1000)
+  assert.ok(!await runs(), 'paused, the device open')
+  assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1, 'and says so')
+  // started, paused and started again before the device opens: it plays, and says so (the first start, let go, does
+  // not say it stopped)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Space')
+  await page.waitForTimeout(1200)
+  assert.ok(await runs(), 'playing')
+  assert.equal(await page.getByRole('button', { name: 'Pause' }).count(), 1, 'and says so')
+  // paused as it ends: one sounding on as the page closes unsettles the device clock the next test reads
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+})
+
 test('editor: the playhead starts at the caret and only moves on, however late the device sounds', async () => {
   await open()
   const { box, x } = await axis(6.525)
