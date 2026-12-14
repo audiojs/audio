@@ -5693,6 +5693,27 @@ test('speed(-2) — reverse at double speed', async t => {
   t.ok(flat[0][0] > flat[0][49], 'reversed order')
 })
 
+test('speed(-1) reverses segment order and crossfade envelopes', async t => {
+  let a = audio.from([new Float32Array([1, 2, 3, 4])], { sampleRate: 100 })
+  let b = audio.from([new Float32Array([10, 20, 30, 40])], { sampleRate: 100 })
+  let rev = await a.clone().insert(b, { at: 0.04 }).reverse().read()
+  let spd = await a.clone().insert(b, { at: 0.04 }).speed(-1).read()
+  t.is(Array.from(spd[0]), Array.from(rev[0]), 'speed(-1) matches reverse() across segments')
+
+  let rev2 = await a.clone().insert(b, { at: 0.04 }).reverse().speed(2).read()
+  let spd2 = await a.clone().insert(b, { at: 0.04 }).speed(-2).read()
+  t.is(Array.from(spd2[0]), Array.from(rev2[0]), 'speed(-2) matches reverse().speed(2) across segments')
+
+  let ramp = new Float32Array(20)
+  for (let i = 0; i < 20; i++) ramp[i] = i + 1
+  let cfRev = await audio.from([ramp], { sampleRate: 100 }).remove(0.05, 0.05, 0.04).reverse().read()
+  let cfSpd = await audio.from([ramp], { sampleRate: 100 }).remove(0.05, 0.05, 0.04).speed(-1).read()
+  t.is(cfSpd[0].length, cfRev[0].length, 'same length with crossfade')
+  for (let i = 0; i < cfRev[0].length; i++) {
+    t.ok(Math.abs(cfSpd[0][i] - cfRev[0][i]) < 1e-6, `sample ${i}: ${cfSpd[0][i]} vs ${cfRev[0][i]}`)
+  }
+})
+
 test('speed(2) then reverse — composable', async t => {
   let ch = new Float32Array(100)
   for (let i = 0; i < 100; i++) ch[i] = i / 100
