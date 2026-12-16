@@ -15,18 +15,20 @@ const ctx = audio.context, sr = ctx.sampleRate
 await ctx.resume()
 
 // ── The recorder ─────────────────────────────────────────────────────────
+// The frame a quantum is: counted on from the last, as the deck counts it (deck.js WORKLET): currentFrame holds while the
+// page's thread has the graph, and a quantum labelled with the one before it would land on it, a click where there's none
 const REC = `registerProcessor('rec', class extends AudioWorkletProcessor {
-  constructor() { super(); this.q = []; this.f = 0 }
+  constructor() { super(); this.q = []; this.f = 0; this.at = -Infinity }
   flush(width) {
     let n = this.q[0].length, ch = Array.from({ length: n }, (_, c) => { let o = new Float32Array(this.q.length * 128); this.q.forEach((b, k) => o.set(b[c] || b[0], k * 128)); return o })
     this.port.postMessage({ frame: this.f, ch, width })
     this.q = []
   }
   process(i) {
-    let x = i[0]
+    let x = i[0], f = this.at = Math.max(currentFrame, this.at + 128)
     // a batch holds contiguous quanta only
-    if (this.q.length && currentFrame !== this.f + 128 * this.q.length) this.flush(x.length)
-    if (!this.q.length) this.f = currentFrame
+    if (this.q.length && f !== this.f + 128 * this.q.length) this.flush(x.length)
+    if (!this.q.length) this.f = f
     this.q.push(Array.from({ length: Math.max(2, x.length) }, (_, c) => x[c] ? x[c].slice() : x[0] ? x[0].slice() : new Float32Array(128)))
     if (this.q.length === 8) this.flush(x.length)
     return true
@@ -71,9 +73,8 @@ const busy = ms => { let t = performance.now(); while (performance.now() - t < m
 const until = async (cond, ms = 5000) => { for (let t = performance.now(); !cond() && performance.now() - t < ms;) await sleep(5) }
 const now = () => ctx.currentTime * sr
 const stamp = () => { let s = ctx.getOutputTimestamp(); return s.contextTime > 0 ? s : { contextTime: ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0), performanceTime: performance.now() } }
-// the context frame the speakers play now; the performance time a context frame plays at
+// the context frame the speakers play now
 const heardFrame = () => { let s = stamp(); return (s.contextTime + (performance.now() - s.performanceTime) / 1000) * sr }
-const heardAt = f => { let s = stamp(); return s.performanceTime + (f / sr - s.contextTime) * 1000 }
 // where there is sound
 const sounding = (x, floor = 1e-4) => [x.findIndex(v => Math.abs(v) > floor), x.findLastIndex(v => Math.abs(v) > floor)]
 // the largest second difference: a sine of amplitude A at f Hz has A·(2πf/sr)²; a gap or a click has orders more
@@ -146,18 +147,25 @@ test('start: under 30 ms from play() to sound, the audio there and the context w
   }
 })
 
+// A seek crossfades two moments at equal power, as for unrelated sound; two moments of a tone meet φ apart in phase,
+// whatever it is there, and come to √(1 + cos φ) of the level midway (√2 in phase, 0 opposite): a dip, not a gap. So
+// gaps are measured at the seams before the seek, and from where its run has taken over (the deck reports it): it came
+// in with enough to play on
 test('loop: seamless seams, and the playhead (and a seek) stays in the span', { timeout: 20000 }, async t => {
   let a = sine(437, 0.5, 1), f0 = now(), times = []   // 109.25 periods a pass: a cut seam would click
   a.play({ at: 0.1, duration: 0.25, loop: true })
   await a.played
   for (let i = 0; i < 40; i++) { await sleep(20); times.push(a.currentTime) }
+  let f1 = now(), was = reports.at(-1).run
   a.seek(0.9)
   for (let i = 0; i < 10; i++) { await sleep(20); times.push(a.currentTime) }
   a.stop()
   await sleep(50)
-  let x = tape(f0, now()), [s, e] = sounding(x)
+  let x = tape(f0, now()), [s, e] = sounding(x), f2 = reports.find(r => r.frame >= f1 && r.run != null && r.run !== was)?.frame
+  let before = hollow(x.subarray(s + 300, f1 - f0)), after = f2 == null ? 0 : hollow(x.subarray(f2 - f0, e - 300))
   t.ok(bend(x, s + 300, e - 300) < 3 * sineBend(437, 0.5), `no click at the seams (${bend(x, s + 300, e - 300).toExponential(1)})`)
-  t.ok(hollow(x.subarray(s + 300, e - 300)) > 0.3, 'no gap')
+  t.ok(before > 0.45, `no gap (${before.toFixed(2)})`)
+  t.ok(after > 0.45, `none once the seek has come in (${after.toFixed(2)}, ${f2 == null ? 'no report of it' : `${((f2 - f1) / sr * 1000).toFixed(0)} ms on`})`)
   t.ok(times.every(v => v >= 0.1 - 1e-6 && v <= 0.35 + 1e-6), `the playhead stays in [0.1, 0.35] (${Math.min(...times).toFixed(3)}..${Math.max(...times).toFixed(3)})`)
   t.ok(times.some((v, i) => i && v < times[i - 1] - 0.1), 'and wraps')
 })
@@ -190,20 +198,41 @@ test('currentTime: what the speakers play, within 2 ms; held at pause, and resum
   a.stop()
 })
 
-test('live edit: heard within 100 ms at the same place, crossfaded', { timeout: 20000 }, async t => {
+// The deck dates each report by the frame it renders then. Chromium's currentFrame holds while the page's thread has the
+// graph (here asking getOutputTimestamp, as the playhead does) and then catches up: taken as it came, it dated some a
+// quantum or more early. Playing on, a report every 1024 frames, each 1024 after the last
+test('reports: dated by the frames rendered, 1024 apart playing on, the page holding the graph now and then', { timeout: 20000 }, async t => {
+  let a = sine(441, 0.5, 3)
+  a.play()
+  await a.played
+  await sleep(100)
+  let run = reports.at(-1).run, i0 = reports.length
+  for (let end = performance.now() + 1500; performance.now() < end;) {
+    for (let s = performance.now(); performance.now() - s < 20;) ctx.getOutputTimestamp()
+    await sleep(0)
+  }
+  let fs = reports.slice(i0).filter(r => r.run === run && r.frame != null).map(r => r.frame)
+  a.stop()
+  let off = fs.slice(1).map((f, i) => f - fs[i]).filter(d => d !== 1024)
+  t.ok(fs.length > 30 && !off.length, `${fs.length} reports, ${off.length} not 1024 after the last (${off.join(', ')})`)
+})
+
+// on the context clock, as the start is: from the frame being rendered at the edit to the first that has it; the device's
+// own latency comes on top (CI's PulseAudio sink: 95 ms)
+test('live edit: in the output within 50 ms at the same place, crossfaded', { timeout: 20000 }, async t => {
   let a = sine(441, 0.5, 3)
   a.play()
   await a.played
   await sleep(500)
-  let T0 = performance.now(), f0 = heardFrame()
+  let f0 = now()
   a.gain(-12)
   await sleep(400)
   a.stop()
   await sleep(50)
   let x = tape(f0, f0 + 0.4 * sr), k = 0
   while (k + 128 <= x.length && peakOf(x.subarray(k, k + 128)) > 0.45) k += 128
-  let latency = heardAt(f0 + k) - T0
-  t.ok(k + 128 <= x.length && latency < 100, `heard ${latency.toFixed(0)} ms after the edit`)
+  let latency = k / sr * 1000
+  t.ok(k + 128 <= x.length && latency < 50, `${latency.toFixed(0)} ms after the edit (the device adds ${((ctx.outputLatency + ctx.baseLatency) * 1000).toFixed(1)} ms)`)
   t.ok(Math.abs(peakOf(x.subarray(k + 0.05 * sr, k + 0.1 * sr)) - 0.5 * 10 ** (-12 / 20)) < 0.005, 'the edited level')
   let b = bend(x), at = bend.at, frame = Math.floor(f0) + at
   t.ok(b < 3 * sineBend(441, 0.5), `no click (${b.toExponential(1)}) at ${(at / sr).toFixed(4)} s ${b > 0.01 ? JSON.stringify({ samples: [...x.subarray(Math.max(0, at - 3), at + 4)], reports: reports.filter(r => Math.abs(r.frame - frame) < 2200), chunks: chunks.filter(c => Math.abs(c.frame - frame) < 2200).map(c => c.frame) }) : ''}`)

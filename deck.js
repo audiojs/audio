@@ -379,11 +379,15 @@ export class Deck {
 }
 
 // The worklet: the deck in the audio thread. The transport talks on the node's port; a voice feeds it on its own
-// port, handed over in { voice }, straight from wherever it renders (a worker's never touch the main thread).
+// port, handed over in { voice }, straight from wherever it renders (a worker's never touch the main thread). The frame
+// each block renders at is counted on from the last: Chromium's currentFrame holds for a block or more while the page's
+// thread has the graph (getOutputTimestamp, a node made or connected), then catches up: a report dated by it would be
+// a block or more early
 const WORKLET = () => `const Deck = (${Deck});
 registerProcessor('audio-deck', class extends AudioWorkletProcessor {
   constructor(o) {
     super()
+    this.f = -Infinity
     let feed = null
     this.deck = new Deck(sampleRate, o.outputChannelCount[0], m => { this.port.postMessage(m); if (feed) feed.postMessage(m) }, o.processorOptions)
     this.port.onmessage = e => {
@@ -395,7 +399,7 @@ registerProcessor('audio-deck', class extends AudioWorkletProcessor {
       this.deck.got = 0
     }
   }
-  process(i, o) { this.deck.render(o[0], o[0][0].length, currentFrame); return !this.deck.done }
+  process(i, o) { let n = o[0][0].length; this.f = Math.max(currentFrame, this.f + n); this.deck.render(o[0], n, this.f); return !this.deck.done }
 })`
 
 

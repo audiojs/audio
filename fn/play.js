@@ -31,12 +31,12 @@ const listen = (port, fn) => port.on ? port.on('message', fn) : port.onmessage =
 export function voice(a, port, { at = 0, duration, loop = false, from, splice = null, runs = 0, meter, error } = {}) {
   let id = runs, live = 0, floor = 0, stopped = false, sent = 0, lat = 0.03, wake = null, queued = false
   let s = at, dur = duration, e = dur != null ? at + dur : null   // the span; its end unknown (null) until the audio's
-  let deck = { pos: null, speed: 1, at: 0, buf: 0, got: 0 }
+  let deck = { pos: null, speed: 1, at: 0, buf: 0, got: 0, run: null }
   let v0 = from ?? at, sp0 = splice                               // where the first run starts, and how it comes in
 
   listen(port, m => {
     if (m.got == null) return
-    deck.buf = m.buf; deck.got = m.got
+    deck.buf = m.buf; deck.got = m.got; deck.run = m.run
     if (m.pos != null && m.run >= floor) { deck.pos = m.pos; deck.speed = m.speed; deck.at = now() }
     wake?.()
   })
@@ -94,9 +94,12 @@ export function voice(a, port, { at = 0, duration, loop = false, from, splice = 
     return o
   })
 
-  // One run: the axis from v into the deck, paced to stay AHEAD of its head
+  // One run: the axis from v into the deck, paced to stay AHEAD of its head: what the deck holds and what is on its way
+  // to it. Till the deck plays this run, what this run has sent: what the deck holds is the run this one replaces, which a
+  // seek drops at once (counting it, a seek's run went one block and waited, and the device's next callback used it up)
   async function run(v, sp) {
-    let rid = live = ++id, t0 = now()
+    let rid = live = ++id, t0 = now(), sent0 = sent
+    const waiting = () => deck.run >= rid ? deck.buf + sent - deck.got : sent - sent0
     wake?.()   // a run waiting on the deck gives way
     try {
       await loaded(a)
@@ -112,7 +115,7 @@ export function voice(a, port, { at = 0, duration, loop = false, from, splice = 
         post({ run: rid, data: b }, b.map(c => c.buffer))
         sent += n / sr; pos += n / sr
         await pace()
-        while (rid === live && deck.buf + sent - deck.got > AHEAD) await new Promise(r => wake = r)
+        while (rid === live && waiting() > AHEAD) await new Promise(r => wake = r)
       }
       if (rid !== live) return
       if (!opened) begin()
