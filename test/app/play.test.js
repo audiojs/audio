@@ -529,7 +529,16 @@ test('editor: playing, the bar\'s mark is a loop the compositor runs', async () 
 
 // The device's clock comes in steps, each a fraction of a ms off where the last ran on to; zoomed in, that is pixels, back
 // and forth. The playhead runs on by the frames' own time instead, its speed trimmed toward the clock: frame to frame it
-// moves as far as the frame's time at the speed, within 50 µs, and stays within a few ms of the clock
+// moves as far as the frame's time at the speed, within 50 µs, and stays within a few ms of the clock. Measured from 2 s
+// into the clock: a lead the playhead takes as it starts, it trims away at 1/LOCK a second (play.js follower), so half a
+// second after the press, as it was measured, a lead of 15 ms still trimmed its steps by 0.25 ms, falling 3% a frame, the
+// pattern of CI's failures now and then; 2 s in, one of JUMP (50 ms, the most it trims) is under 1 ms
+const steady = async () => {
+  const from = await page.evaluate(() => __pl.time)
+  await page.locator('.plot').focus()
+  await page.keyboard.press('Space')
+  await page.waitForFunction(from => __pl.time > from + 2, from)
+}
 test('editor: the playhead runs on by the frames\' own time, not by the device clock\'s steps', async () => {
   await page.route('**/app/editor.js', async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()).replace('v = view(', 'v = globalThis.__view = view(') }) })
   await page.route('**/app/editor/context.js', async route => { const r = await route.fetch(); route.fulfill({ response: r, body: (await r.text()).replace('let pl = null', 'let pl = null; Object.defineProperty(globalThis, "__pl", { get: () => pl })') }) })
@@ -537,19 +546,15 @@ test('editor: the playhead runs on by the frames\' own time, not by the device c
   await noCues()
   await write(`audio.from(t => Math.sin(2 * Math.PI * 220 * t) * .3, { duration: 20 })`)
   await lengthIs('0:20.000')
-  await page.locator('.plot').focus()
-  await page.keyboard.press('Space')
-  await page.waitForFunction(() => document.querySelector('.play')?.getAttribute('aria-label') === 'Pause')
-  // playing a moment, past its start
-  await page.waitForTimeout(500)
+  await steady()
   const frames = await page.evaluate(() => new Promise(done => {
     const out = []
     const each = ts => { out.push([ts, __view.playhead, __pl.time]); out.length < 120 ? requestAnimationFrame(each) : done(out) }
     requestAnimationFrame(each)
   }))
   await page.keyboard.press('Space')
-  const off = frames.slice(1).map(([ts, t], i) => Math.abs((t - frames[i][1]) * 1000 - (ts - frames[i][0]))).sort((p, q) => p - q)
-  assert.ok(off[Math.floor(off.length * .9)] < .05, `steps off the frames' by ${off.map(v => v.toFixed(3)).join()} ms`)
+  const off = frames.slice(1).map(([ts, t], i) => Math.abs((t - frames[i][1]) * 1000 - (ts - frames[i][0])))
+  assert.ok([...off].sort((p, q) => p - q)[Math.floor(off.length * .9)] < .05, `steps off the frames' by ${off.map(v => v.toFixed(3)).join()} ms, frame by frame`)
   const lag = frames.map(([, t, c]) => Math.abs(c - t) * 1000).sort((p, q) => p - q)
   assert.ok(lag[Math.floor(lag.length * .9)] < 25, `off the clock by ${lag.map(v => v.toFixed(1)).join()} ms`)
 })
@@ -565,19 +570,15 @@ test('editor: the playhead keeps its speed on a clock that moves by the audio ca
   await write(`audio.from(t => Math.sin(2 * Math.PI * 220 * t) * .3, { duration: 20 })`)
   await lengthIs('0:20.000')
   await page.evaluate(() => { const { get } = Object.getOwnPropertyDescriptor(__pl, 'time'), q = 512 / 48000; Object.defineProperty(__pl, 'time', { get: () => Math.floor(get.call(__pl) / q) * q }) })
-  await page.locator('.plot').focus()
-  await page.keyboard.press('Space')
-  await page.waitForFunction(() => document.querySelector('.play')?.getAttribute('aria-label') === 'Pause')
-  // playing a moment, past its start
-  await page.waitForTimeout(500)
+  await steady()
   const frames = await page.evaluate(() => new Promise(done => {
     const out = []
     const each = ts => { out.push([ts, __view.playhead, __pl.time]); out.length < 120 ? requestAnimationFrame(each) : done(out) }
     requestAnimationFrame(each)
   }))
   await page.keyboard.press('Space')
-  const off = frames.slice(1).map(([ts, t], i) => Math.abs((t - frames[i][1]) * 1000 / (ts - frames[i][0]) - 1)).sort((p, q) => p - q)
-  assert.ok(off[Math.floor(off.length * .9)] < .05, `speeds off 1× by ${off.map(v => v.toFixed(3)).join()}`)
+  const off = frames.slice(1).map(([ts, t], i) => Math.abs((t - frames[i][1]) * 1000 / (ts - frames[i][0]) - 1))
+  assert.ok([...off].sort((p, q) => p - q)[Math.floor(off.length * .9)] < .05, `speeds off 1× by ${off.map(v => v.toFixed(3)).join()}, frame by frame`)
   const lag = frames.map(([, t, c]) => Math.abs(c - t) * 1000).sort((p, q) => p - q)
   assert.ok(lag[Math.floor(lag.length * .9)] < 25, `off the clock by ${lag.map(v => v.toFixed(1)).join()} ms`)
 })
