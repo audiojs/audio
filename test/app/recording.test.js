@@ -1000,7 +1000,8 @@ test('editor: a quiet take recorded into nothing is drawn at full scale', async 
 // the loudest cell is a beep's, and how loud depends on how that beep's frames align, so the take's levels can move a
 // little once it is whole (two runs' outputs differ by up to 6%; a slow runner's take gets more beeps before the stop)
 // The playhead of a take into nothing runs where what is drawn of it ends, never ahead of it, however the microphone's
-// blocks come (in bursts): each frame for a second and a half, its time against the drawn take's end
+// blocks come (in bursts): each of 90 frames (a second and a half at 60 Hz, longer on a busy runner), its time against
+// the drawn take's end
 test('editor: a take\'s playhead never runs ahead of what is drawn of it', async () => {
   await open()
   await write('')
@@ -1010,14 +1011,14 @@ test('editor: a take\'s playhead never runs ahead of what is drawn of it', async
   const ahead = await page.evaluate(async () => {
     // (into nothing, from 0: what is drawn of it as long as what has come, state.recording.length)
     const { v, state } = await import('/app/editor/context.js'), out = []
-    for (const end = performance.now() + 1500; performance.now() < end;) {
+    for (const end = performance.now() + 10000; out.length < 90 && performance.now() < end;) {
       await new Promise(requestAnimationFrame)
       if (v.playhead != null && state.recording) out.push(v.playhead - state.recording.length)
     }
     return out
   })
   await page.getByRole('button', { name: 'Stop recording', exact: true }).click()
-  assert.ok(ahead.length > 40, `${ahead.length} frames`)
+  assert.ok(ahead.length === 90, `${ahead.length} frames`)
   assert.ok(Math.max(...ahead) <= .002, `the most it ran ahead: ${(Math.max(...ahead) * 1000).toFixed(1)} ms`)
   assert.ok(Math.min(...ahead) > -.25, `the most it lagged: ${(-Math.min(...ahead) * 1000).toFixed(1)} ms`)
 })
